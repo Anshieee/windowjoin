@@ -43,6 +43,16 @@ p{font-size:clamp(17px,1.45vw,21px);color:var(--sub);max-width:660px;letter-spac
 h2{font-size:clamp(42px,5vw,76px);margin:22px 0}
 .panel>p{margin:20px 0 36px}
 .studio{display:grid;grid-template-columns:28% 1fr;background:#141114;border:1px solid #3a3034;border-radius:16px}
+.demo-switch{display:inline-flex;max-width:100%;padding:4px;margin-bottom:18px;gap:4px;border-radius:11px;border:1px solid var(--line);background:#141114}
+.demo-switch button{border:0;border-radius:7px;background:none;color:var(--sub);padding:11px 16px;font:600 14px Arial}
+.demo-switch [aria-pressed=true]{background:#c71f30;color:white}
+#dataset{margin:0 0 18px;color:#e6c3c5;font:13px/1.6 var(--mono);overflow-wrap:anywhere}
+@media(max-width:520px){
+  .demo-switch button{padding:10px 8px;font-size:12px}
+  #dataset{font-size:11px}
+  .studio .readout{align-items:flex-start;flex-direction:column}
+  .studio #track button{font-size:10px}
+}
 .controls,.plot{padding:clamp(22px,3vw,44px)}
 .controls{border-right:1px solid var(--line);display:grid;gap:18px}
 label{display:block;color:var(--sub);font-size:14px}

@@ -1,55 +1,461 @@
 {
-  "1000000-uniform-1024-irregular-fresh": [
+  "1000000-uniform-1024-shuffled-fresh": [
     {
       "name": "Windowjoin",
       "ms": [
-        1.35412
+        8.34868
       ],
-      "build": 1.21843,
-      "query": 0.13397,
-      "strategy": "schedule",
+      "build": 8.27122,
+      "query": 0.07957,
+      "strategy": "rounds",
       "retained": 10097176
     },
     {
       "name": "pandas",
       "ms": [
-        8.32685
+        27.47795
       ],
       "build": 0.0,
-      "query": 8.03521,
+      "query": 27.0088,
       "strategy": null,
       "retained": null
     },
     {
       "name": "Polars",
       "ms": [
-        9.55458
+        14.91729
       ],
       "build": 0.0,
-      "query": 9.43024,
+      "query": 14.74044,
       "strategy": null,
       "retained": null
     },
     {
-      "name": "v0.3.0",
+      "name": "v0.4.0",
       "ms": [
-        4.95914
+        18.36472
       ],
-      "build": 4.8319,
-      "query": 0.12861,
-      "strategy": "packed",
-      "retained": 9495296
+      "build": 18.16086,
+      "query": 0.18895,
+      "strategy": "extended",
+      "retained": 16340224
+    }
+  ],
+  "1000000-uniform-1024-shuffled": [
+    {
+      "name": "Windowjoin",
+      "ms": [
+        8.45377,
+        8.88075,
+        12.91467
+      ],
+      "warm": 0.03942,
+      "peak": 105.5,
+      "ahead": "\u2014",
+      "strategy": "rounds",
+      "retained": 10097176
+    },
+    {
+      "name": "pandas",
+      "ms": [
+        27.94824,
+        283.77706,
+        2748.25637
+      ],
+      "warm": 26.96464,
+      "peak": 183.6,
+      "ahead": "1",
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "Polars",
+      "ms": [
+        25.31078,
+        187.61172,
+        1843.23073
+      ],
+      "warm": 18.31984,
+      "peak": 287.5,
+      "ahead": "1",
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "v0.4.0",
+      "ms": [
+        18.78134,
+        19.79614,
+        29.85899
+      ],
+      "warm": 0.10713,
+      "peak": 112.2,
+      "ahead": "1",
+      "strategy": "extended",
+      "retained": 16340224
+    }
+  ],
+  "1000000-uniform-1000000-shuffled-fresh": [
+    {
+      "name": "Windowjoin",
+      "ms": [
+        27.66035
+      ],
+      "build": 8.03021,
+      "query": 19.72002,
+      "strategy": "rounds",
+      "retained": 10097176
+    },
+    {
+      "name": "pandas",
+      "ms": [
+        78.58064
+      ],
+      "build": 0.0,
+      "query": 78.09995,
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "Polars",
+      "ms": [
+        69.66447
+      ],
+      "build": 0.0,
+      "query": 69.49766,
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "v0.4.0",
+      "ms": [
+        65.45489
+      ],
+      "build": 18.72643,
+      "query": 46.8765,
+      "strategy": "extended",
+      "retained": 16340224
+    }
+  ],
+  "1000000-uniform-1000000-shuffled": [
+    {
+      "name": "Windowjoin",
+      "ms": [
+        27.59084
+      ],
+      "warm": 19.17242,
+      "peak": 175.1,
+      "ahead": "\u2014",
+      "strategy": "rounds",
+      "retained": 10097176
+    },
+    {
+      "name": "pandas",
+      "ms": [
+        55.63909
+      ],
+      "warm": 54.84204,
+      "peak": 276.2,
+      "ahead": "1",
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "Polars",
+      "ms": [
+        81.29553
+      ],
+      "warm": 80.98818,
+      "peak": 382.7,
+      "ahead": "1",
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "v0.4.0",
+      "ms": [
+        65.2602
+      ],
+      "warm": 46.24728,
+      "peak": 179.4,
+      "ahead": "1",
+      "strategy": "extended",
+      "retained": 16340224
+    }
+  ],
+  "10000000-uniform-1024-shuffled-fresh": [
+    {
+      "name": "Windowjoin",
+      "ms": [
+        44.28335
+      ],
+      "build": 44.15551,
+      "query": 0.11872,
+      "strategy": "rounds",
+      "retained": 83745280
+    },
+    {
+      "name": "pandas",
+      "ms": [
+        80.45667
+      ],
+      "build": 0.0,
+      "query": 80.0381,
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "Polars",
+      "ms": [
+        88.51835
+      ],
+      "build": 0.0,
+      "query": 88.34617,
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "v0.4.0",
+      "ms": [
+        124.63347
+      ],
+      "build": 124.2563,
+      "query": 0.34654,
+      "strategy": "extended",
+      "retained": 97340160
+    }
+  ],
+  "10000000-uniform-1024-shuffled": [
+    {
+      "name": "Windowjoin",
+      "ms": [
+        45.75039,
+        46.0032,
+        48.57187
+      ],
+      "warm": 0.02529,
+      "peak": 585.9,
+      "ahead": "\u2014",
+      "strategy": "rounds",
+      "retained": 83745280
+    },
+    {
+      "name": "pandas",
+      "ms": [
+        85.90234,
+        831.36056,
+        8671.47495
+      ],
+      "warm": 83.76923,
+      "peak": 582.4,
+      "ahead": "1",
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "Polars",
+      "ms": [
+        108.52347,
+        908.08386,
+        8902.99801
+      ],
+      "warm": 85.03048,
+      "peak": 1021.6,
+      "ahead": "1",
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "v0.4.0",
+      "ms": [
+        126.4599,
+        127.35797,
+        136.38516
+      ],
+      "warm": 0.09726,
+      "peak": 610.5,
+      "ahead": "1",
+      "strategy": "extended",
+      "retained": 97340160
+    }
+  ],
+  "1000000-uniform-1024-random-fresh": [
+    {
+      "name": "Windowjoin",
+      "ms": [
+        20.73082
+      ],
+      "build": 20.54598,
+      "query": 0.18372,
+      "strategy": "extended",
+      "retained": 16340224
+    },
+    {
+      "name": "pandas",
+      "ms": [
+        29.36375
+      ],
+      "build": 0.0,
+      "query": 28.90234,
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "Polars",
+      "ms": [
+        16.04184
+      ],
+      "build": 0.0,
+      "query": 15.86647,
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "v0.4.0",
+      "ms": [
+        19.18872
+      ],
+      "build": 19.03238,
+      "query": 0.16489,
+      "strategy": "extended",
+      "retained": 16340224
+    }
+  ],
+  "1000000-uniform-1000000-random-fresh": [
+    {
+      "name": "Windowjoin",
+      "ms": [
+        67.73541
+      ],
+      "build": 20.45838,
+      "query": 46.8651,
+      "strategy": "extended",
+      "retained": 16340224
+    },
+    {
+      "name": "pandas",
+      "ms": [
+        58.22293
+      ],
+      "build": 0.0,
+      "query": 57.77365,
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "Polars",
+      "ms": [
+        73.05334
+      ],
+      "build": 0.0,
+      "query": 72.8824,
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "v0.4.0",
+      "ms": [
+        68.69181
+      ],
+      "build": 19.29256,
+      "query": 49.50825,
+      "strategy": "extended",
+      "retained": 16340224
+    }
+  ],
+  "10000000-uniform-1024-random-fresh": [
+    {
+      "name": "Windowjoin",
+      "ms": [
+        133.32023
+      ],
+      "build": 132.98733,
+      "query": 0.37459,
+      "strategy": "extended",
+      "retained": 97340160
+    },
+    {
+      "name": "pandas",
+      "ms": [
+        100.33899
+      ],
+      "build": 0.0,
+      "query": 99.88005,
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "Polars",
+      "ms": [
+        94.95702
+      ],
+      "build": 0.0,
+      "query": 94.76301,
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "v0.4.0",
+      "ms": [
+        139.34636
+      ],
+      "build": 138.99424,
+      "query": 0.35255,
+      "strategy": "extended",
+      "retained": 97340160
+    }
+  ],
+  "1000000-uniform-1024-irregular-fresh": [
+    {
+      "name": "Windowjoin",
+      "ms": [
+        1.55088
+      ],
+      "build": 1.27482,
+      "query": 0.23818,
+      "strategy": "schedule",
+      "retained": 10097176
+    },
+    {
+      "name": "pandas",
+      "ms": [
+        11.17427
+      ],
+      "build": 0.0,
+      "query": 10.64281,
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "Polars",
+      "ms": [
+        8.72295
+      ],
+      "build": 0.0,
+      "query": 8.53401,
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "v0.4.0",
+      "ms": [
+        1.75623
+      ],
+      "build": 1.48816,
+      "query": 0.17705,
+      "strategy": "schedule",
+      "retained": 10097176
     }
   ],
   "1000000-uniform-1024-irregular": [
     {
       "name": "Windowjoin",
       "ms": [
-        2.22797,
-        3.14276,
-        11.73455
+        2.51542,
+        3.54416,
+        13.00523
       ],
-      "warm": 0.09312,
+      "warm": 0.09481,
       "peak": 79.9,
       "ahead": "\u2014",
       "strategy": "schedule",
@@ -58,12 +464,12 @@
     {
       "name": "pandas",
       "ms": [
-        9.02451,
-        78.98769,
-        774.14831
+        12.39197,
+        115.18868,
+        1061.50507
       ],
-      "warm": 7.59511,
-      "peak": 166.5,
+      "warm": 10.2413,
+      "peak": 167.1,
       "ahead": "1",
       "strategy": null,
       "retained": null
@@ -71,80 +477,80 @@
     {
       "name": "Polars",
       "ms": [
-        10.31587,
-        83.82363,
-        774.89988
+        14.23366,
+        101.20165,
+        1006.20013
       ],
-      "warm": 7.22816,
-      "peak": 190.0,
+      "warm": 9.83011,
+      "peak": 189.9,
       "ahead": "1",
       "strategy": null,
       "retained": null
     },
     {
-      "name": "v0.3.0",
+      "name": "v0.4.0",
       "ms": [
-        6.26988,
-        7.15172,
-        17.36923
+        6.89391,
+        7.89314,
+        16.23833
       ],
-      "warm": 0.0943,
-      "peak": 80.0,
+      "warm": 0.08342,
+      "peak": 78.8,
       "ahead": "1",
-      "strategy": "packed",
-      "retained": 9495296
+      "strategy": "schedule",
+      "retained": 10097176
     }
   ],
   "1000000-uniform-1000000-irregular-fresh": [
     {
       "name": "Windowjoin",
       "ms": [
-        13.19636
+        13.40619
       ],
-      "build": 1.51162,
-      "query": 11.4831,
+      "build": 1.30191,
+      "query": 12.1076,
       "strategy": "schedule",
       "retained": 10097176
     },
     {
       "name": "pandas",
       "ms": [
-        29.15402
+        30.79103
       ],
       "build": 0.0,
-      "query": 28.88424,
+      "query": 30.32372,
       "strategy": null,
       "retained": null
     },
     {
       "name": "Polars",
       "ms": [
-        27.58985
+        24.34113
       ],
       "build": 0.0,
-      "query": 27.45392,
+      "query": 24.14943,
       "strategy": null,
       "retained": null
     },
     {
-      "name": "v0.3.0",
+      "name": "v0.4.0",
       "ms": [
-        22.23993
+        13.28838
       ],
-      "build": 4.45256,
-      "query": 17.77712,
-      "strategy": "packed",
-      "retained": 9495296
+      "build": 1.38656,
+      "query": 11.89695,
+      "strategy": "schedule",
+      "retained": 10097176
     }
   ],
   "1000000-uniform-1000000-irregular": [
     {
       "name": "Windowjoin",
       "ms": [
-        15.00534
+        15.82418
       ],
-      "warm": 12.53187,
-      "peak": 139.5,
+      "warm": 13.2447,
+      "peak": 141.2,
       "ahead": "\u2014",
       "strategy": "schedule",
       "retained": 10097176
@@ -152,10 +558,10 @@
     {
       "name": "pandas",
       "ms": [
-        30.79374
+        33.32037
       ],
-      "warm": 30.28654,
-      "peak": 227.3,
+      "warm": 32.46989,
+      "peak": 219.6,
       "ahead": "1",
       "strategy": null,
       "retained": null
@@ -163,78 +569,78 @@
     {
       "name": "Polars",
       "ms": [
-        30.93123
+        28.75376
       ],
-      "warm": 30.72343,
-      "peak": 261.4,
+      "warm": 28.46676,
+      "peak": 254.0,
       "ahead": "1",
       "strategy": null,
       "retained": null
     },
     {
-      "name": "v0.3.0",
+      "name": "v0.4.0",
       "ms": [
-        25.39787
+        14.05378
       ],
-      "warm": 18.6744,
-      "peak": 139.8,
-      "ahead": "1",
-      "strategy": "packed",
-      "retained": 9495296
+      "warm": 11.95622,
+      "peak": 140.1,
+      "ahead": "outside run",
+      "strategy": "schedule",
+      "retained": 10097176
     }
   ],
   "1000000-skew-1024-irregular-fresh": [
     {
       "name": "Windowjoin",
       "ms": [
-        3.69698
+        3.19177
       ],
-      "build": 3.45121,
-      "query": 0.24462,
+      "build": 2.96728,
+      "query": 0.22503,
       "strategy": "pages",
       "retained": 10097176
     },
     {
       "name": "pandas",
       "ms": [
-        9.69717
+        9.02016
       ],
       "build": 0.0,
-      "query": 9.24903,
+      "query": 8.72163,
       "strategy": null,
       "retained": null
     },
     {
       "name": "Polars",
       "ms": [
-        12.94944
+        17.50209
       ],
       "build": 0.0,
-      "query": 12.77567,
+      "query": 17.35081,
       "strategy": null,
       "retained": null
     },
     {
-      "name": "v0.3.0",
+      "name": "v0.4.0",
       "ms": [
-        3.38618
+        3.20801
       ],
-      "build": 3.17004,
-      "query": 0.21517,
-      "strategy": "packed",
-      "retained": 9495296
+      "build": 2.98581,
+      "query": 0.24429,
+      "strategy": "pages",
+      "retained": 10097176
     }
   ],
   "1000000-skew-1024-irregular": [
     {
       "name": "Windowjoin",
       "ms": [
-        9.87156,
-        11.29142,
-        25.84523
+        4.46431,
+        6.34097,
+        23.08733
       ],
-      "warm": 0.15025,
-      "peak": 88.4,
+      "warm": 0.1857,
+      "peak": 88.1,
       "ahead": "\u2014",
       "strategy": "pages",
       "retained": 10097176
@@ -242,12 +648,12 @@
     {
       "name": "pandas",
       "ms": [
-        10.7169,
-        92.36756,
-        888.69244
+        10.84134,
+        73.62832,
+        692.38353
       ],
-      "warm": 8.67234,
-      "peak": 167.0,
+      "warm": 6.63958,
+      "peak": 167.5,
       "ahead": "1",
       "strategy": null,
       "retained": null
@@ -255,80 +661,80 @@
     {
       "name": "Polars",
       "ms": [
-        15.01643,
-        120.20994,
-        1129.18047
+        18.8114,
+        132.41268,
+        1237.30991
       ],
-      "warm": 10.94527,
-      "peak": 222.6,
+      "warm": 11.72108,
+      "peak": 215.7,
       "ahead": "1",
       "strategy": null,
       "retained": null
     },
     {
-      "name": "v0.3.0",
+      "name": "v0.4.0",
       "ms": [
-        8.93376,
-        10.35373,
-        24.00761
+        7.50969,
+        9.50354,
+        27.89427
       ],
-      "warm": 0.14818,
-      "peak": 87.5,
-      "ahead": "outside run",
-      "strategy": "packed",
-      "retained": 9495296
+      "warm": 0.19296,
+      "peak": 87.1,
+      "ahead": "1",
+      "strategy": "pages",
+      "retained": 10097176
     }
   ],
   "1000000-skew-1000000-irregular-fresh": [
     {
       "name": "Windowjoin",
       "ms": [
-        19.79369
+        21.28811
       ],
-      "build": 3.55208,
-      "query": 16.22592,
+      "build": 3.52491,
+      "query": 17.74436,
       "strategy": "pages",
       "retained": 10097176
     },
     {
       "name": "pandas",
       "ms": [
-        30.64341
+        32.58165
       ],
       "build": 0.0,
-      "query": 30.22792,
+      "query": 32.19342,
       "strategy": null,
       "retained": null
     },
     {
       "name": "Polars",
       "ms": [
-        22.76764
+        25.70005
       ],
       "build": 0.0,
-      "query": 22.59221,
+      "query": 25.55599,
       "strategy": null,
       "retained": null
     },
     {
-      "name": "v0.3.0",
+      "name": "v0.4.0",
       "ms": [
-        18.39241
+        22.1331
       ],
-      "build": 3.26149,
-      "query": 15.10442,
-      "strategy": "packed",
-      "retained": 9495296
+      "build": 3.75952,
+      "query": 18.39874,
+      "strategy": "pages",
+      "retained": 10097176
     }
   ],
   "1000000-skew-1000000-irregular": [
     {
       "name": "Windowjoin",
       "ms": [
-        28.84167
+        22.30285
       ],
-      "warm": 18.99466,
-      "peak": 141.3,
+      "warm": 16.64671,
+      "peak": 141.4,
       "ahead": "\u2014",
       "strategy": "pages",
       "retained": 10097176
@@ -336,10 +742,10 @@
     {
       "name": "pandas",
       "ms": [
-        30.53593
+        30.48867
       ],
-      "warm": 29.76255,
-      "peak": 228.8,
+      "warm": 30.04552,
+      "peak": 229.2,
       "ahead": "1",
       "strategy": null,
       "retained": null
@@ -347,65 +753,65 @@
     {
       "name": "Polars",
       "ms": [
-        31.6752
+        29.73352
       ],
-      "warm": 31.38218,
-      "peak": 269.5,
+      "warm": 29.55042,
+      "peak": 270.4,
       "ahead": "1",
       "strategy": null,
       "retained": null
     },
     {
-      "name": "v0.3.0",
+      "name": "v0.4.0",
       "ms": [
-        24.19745
+        22.02786
       ],
-      "warm": 16.36557,
-      "peak": 141.7,
+      "warm": 17.22062,
+      "peak": 141.5,
       "ahead": "outside run",
-      "strategy": "packed",
-      "retained": 9495296
+      "strategy": "pages",
+      "retained": 10097176
     }
   ],
   "10000000-uniform-1024-irregular-fresh": [
     {
       "name": "Windowjoin",
       "ms": [
-        12.0804
+        12.5515
       ],
-      "build": 11.63837,
-      "query": 0.43997,
+      "build": 12.02719,
+      "query": 0.52421,
       "strategy": "schedule",
       "retained": 83745280
     },
     {
       "name": "pandas",
       "ms": [
-        46.41917
+        45.87926
       ],
       "build": 0.0,
-      "query": 46.08197,
+      "query": 45.44004,
       "strategy": null,
       "retained": null
     },
     {
       "name": "Polars",
       "ms": [
-        68.04912
+        67.89884
       ],
       "build": 0.0,
-      "query": 67.89172,
+      "query": 67.72343,
       "strategy": null,
       "retained": null
     },
     {
-      "name": "v0.3.0",
+      "name": "v0.4.0",
       "ms": [
-        38.84756
+        12.624
       ],
-      "build": 38.43139,
-      "query": 0.40977,
-      "strategy": "packed",
+      "build": 12.16574,
+      "query": 0.45617,
+      "strategy": "schedule",
       "retained": 83745280
     }
   ],
@@ -413,11 +819,11 @@
     {
       "name": "Windowjoin",
       "ms": [
-        13.10662,
-        15.74115,
-        30.11128
+        13.26171,
+        16.33526,
+        31.67377
       ],
-      "warm": 0.13884,
+      "warm": 0.16058,
       "peak": 356.6,
       "ahead": "\u2014",
       "strategy": "schedule",
@@ -426,12 +832,12 @@
     {
       "name": "pandas",
       "ms": [
-        48.20402,
-        460.24246,
-        4600.26773
+        49.97746,
+        472.90525,
+        4546.54435
       ],
-      "warm": 45.62046,
-      "peak": 373.0,
+      "warm": 44.76413,
+      "peak": 372.8,
       "ahead": "1",
       "strategy": null,
       "retained": null
@@ -439,27 +845,27 @@
     {
       "name": "Polars",
       "ms": [
-        90.87157,
-        845.67886,
-        7809.3506
+        87.54836,
+        785.69549,
+        7752.62455
       ],
-      "warm": 73.85706,
-      "peak": 815.3,
+      "warm": 73.78575,
+      "peak": 853.1,
       "ahead": "1",
       "strategy": null,
       "retained": null
     },
     {
-      "name": "v0.3.0",
+      "name": "v0.4.0",
       "ms": [
-        40.4101,
-        42.71657,
-        64.73053
+        13.25047,
+        15.79093,
+        29.48082
       ],
-      "warm": 0.24514,
-      "peak": 359.0,
-      "ahead": "1",
-      "strategy": "packed",
+      "warm": 0.14488,
+      "peak": 356.7,
+      "ahead": "outside run",
+      "strategy": "schedule",
       "retained": 83745280
     }
   ],
@@ -467,41 +873,41 @@
     {
       "name": "Windowjoin",
       "ms": [
-        36.53245
+        26.87869
       ],
-      "build": 35.89401,
-      "query": 0.63632,
+      "build": 26.16779,
+      "query": 0.712,
       "strategy": "pages",
       "retained": 83745280
     },
     {
       "name": "pandas",
       "ms": [
-        45.27076
+        34.7771
       ],
       "build": 0.0,
-      "query": 44.84758,
+      "query": 34.40704,
       "strategy": null,
       "retained": null
     },
     {
       "name": "Polars",
       "ms": [
-        150.04789
+        89.81349
       ],
       "build": 0.0,
-      "query": 149.88697,
+      "query": 89.66131,
       "strategy": null,
       "retained": null
     },
     {
-      "name": "v0.3.0",
+      "name": "v0.4.0",
       "ms": [
-        37.89478
+        27.95735
       ],
-      "build": 37.25873,
-      "query": 0.66257,
-      "strategy": "packed",
+      "build": 27.24797,
+      "query": 0.70798,
+      "strategy": "pages",
       "retained": 83745280
     }
   ],
@@ -509,12 +915,12 @@
     {
       "name": "Windowjoin",
       "ms": [
-        36.9526,
-        40.74576,
-        76.11328
+        28.93436,
+        31.24027,
+        48.7641
       ],
-      "warm": 0.39468,
-      "peak": 359.6,
+      "warm": 0.19337,
+      "peak": 359.5,
       "ahead": "\u2014",
       "strategy": "pages",
       "retained": 83745280
@@ -522,12 +928,12 @@
     {
       "name": "pandas",
       "ms": [
-        46.4409,
-        450.17769,
-        4636.19837
+        33.9993,
+        327.13587,
+        3341.5088
       ],
-      "warm": 46.06197,
-      "peak": 373.4,
+      "warm": 32.92207,
+      "peak": 373.3,
       "ahead": "1",
       "strategy": null,
       "retained": null
@@ -535,27 +941,27 @@
     {
       "name": "Polars",
       "ms": [
-        156.16313,
-        1476.24186,
-        15047.19223
+        90.76312,
+        880.78829,
+        8847.50732
       ],
-      "warm": 147.47442,
-      "peak": 835.7,
+      "warm": 87.05786,
+      "peak": 869.4,
       "ahead": "1",
       "strategy": null,
       "retained": null
     },
     {
-      "name": "v0.3.0",
+      "name": "v0.4.0",
       "ms": [
-        36.80486,
-        40.68483,
-        77.2526
+        30.17341,
+        33.1029,
+        50.69726
       ],
-      "warm": 0.40044,
-      "peak": 359.6,
-      "ahead": "20",
-      "strategy": "packed",
+      "warm": 0.19466,
+      "peak": 359.7,
+      "ahead": "1",
+      "strategy": "pages",
       "retained": 83745280
     }
   ],
@@ -563,54 +969,54 @@
     {
       "name": "Windowjoin",
       "ms": [
-        1.83639
+        2.05432
       ],
-      "build": 1.7671,
-      "query": 0.06812,
+      "build": 1.899,
+      "query": 0.14702,
       "strategy": "schedule",
       "retained": 10097176
     },
     {
       "name": "pandas",
       "ms": [
-        22.04581
+        29.04143
       ],
       "build": 0.0,
-      "query": 21.78202,
+      "query": 28.58868,
       "strategy": null,
       "retained": null
     },
     {
       "name": "Polars",
       "ms": [
-        15.41919
+        15.23448
       ],
       "build": 0.0,
-      "query": 15.30562,
+      "query": 15.05309,
       "strategy": null,
       "retained": null
     },
     {
-      "name": "v0.3.0",
+      "name": "v0.4.0",
       "ms": [
-        54.15034
+        2.00932
       ],
-      "build": 53.87918,
-      "query": 0.27021,
-      "strategy": "columns",
-      "retained": 24000000
+      "build": 1.87603,
+      "query": 0.13125,
+      "strategy": "schedule",
+      "retained": 10097176
     }
   ],
   "1000000-uniform-1024-many": [
     {
       "name": "Windowjoin",
       "ms": [
-        3.05515,
-        3.50118,
-        7.41403
+        3.89339,
+        4.48643,
+        9.62483
       ],
-      "warm": 0.0422,
-      "peak": 68.9,
+      "warm": 0.05712,
+      "peak": 80.9,
       "ahead": "\u2014",
       "strategy": "schedule",
       "retained": 10097176
@@ -618,417 +1024,11 @@
     {
       "name": "pandas",
       "ms": [
-        21.92977,
-        190.83428,
-        1870.53558
+        27.25933,
+        284.26501,
+        2753.04365
       ],
-      "warm": 18.55117,
-      "peak": 162.4,
-      "ahead": "1",
-      "strategy": null,
-      "retained": null
-    },
-    {
-      "name": "Polars",
-      "ms": [
-        19.81081,
-        162.35792,
-        1593.44863
-      ],
-      "warm": 15.26102,
-      "peak": 252.1,
-      "ahead": "1",
-      "strategy": null,
-      "retained": null
-    },
-    {
-      "name": "v0.3.0",
-      "ms": [
-        68.37347,
-        70.5147,
-        90.89506
-      ],
-      "warm": 0.2255,
-      "peak": 94.2,
-      "ahead": "1",
-      "strategy": "columns",
-      "retained": 24000000
-    }
-  ],
-  "1000000-uniform-1000000-many-fresh": [
-    {
-      "name": "Windowjoin",
-      "ms": [
-        12.04612
-      ],
-      "build": 1.95392,
-      "query": 10.06489,
-      "strategy": "schedule",
-      "retained": 10097176
-    },
-    {
-      "name": "pandas",
-      "ms": [
-        57.67982
-      ],
-      "build": 0.0,
-      "query": 57.32642,
-      "strategy": null,
-      "retained": null
-    },
-    {
-      "name": "Polars",
-      "ms": [
-        50.81416
-      ],
-      "build": 0.0,
-      "query": 50.66018,
-      "strategy": null,
-      "retained": null
-    },
-    {
-      "name": "v0.3.0",
-      "ms": [
-        265.35931
-      ],
-      "build": 58.42752,
-      "query": 206.96492,
-      "strategy": "columns",
-      "retained": 24000000
-    }
-  ],
-  "1000000-uniform-1000000-many": [
-    {
-      "name": "Windowjoin",
-      "ms": [
-        13.93996
-      ],
-      "warm": 10.5512,
-      "peak": 141.9,
-      "ahead": "\u2014",
-      "strategy": "schedule",
-      "retained": 10097176
-    },
-    {
-      "name": "pandas",
-      "ms": [
-        56.5263
-      ],
-      "warm": 56.05548,
-      "peak": 223.1,
-      "ahead": "1",
-      "strategy": null,
-      "retained": null
-    },
-    {
-      "name": "Polars",
-      "ms": [
-        61.26865
-      ],
-      "warm": 60.97576,
-      "peak": 341.1,
-      "ahead": "1",
-      "strategy": null,
-      "retained": null
-    },
-    {
-      "name": "v0.3.0",
-      "ms": [
-        267.06902
-      ],
-      "warm": 206.56878,
-      "peak": 155.2,
-      "ahead": "1",
-      "strategy": "columns",
-      "retained": 24000000
-    }
-  ],
-  "10000000-uniform-1024-many-fresh": [
-    {
-      "name": "Windowjoin",
-      "ms": [
-        12.66475
-      ],
-      "build": 12.4509,
-      "query": 0.20543,
-      "strategy": "schedule",
-      "retained": 83745280
-    },
-    {
-      "name": "pandas",
-      "ms": [
-        78.86794
-      ],
-      "build": 0.0,
-      "query": 78.55191,
-      "strategy": null,
-      "retained": null
-    },
-    {
-      "name": "Polars",
-      "ms": [
-        66.8642
-      ],
-      "build": 0.0,
-      "query": 66.7335,
-      "strategy": null,
-      "retained": null
-    },
-    {
-      "name": "v0.3.0",
-      "ms": [
-        558.84501
-      ],
-      "build": 558.1836,
-      "query": 0.65453,
-      "strategy": "columns",
-      "retained": 240000000
-    }
-  ],
-  "10000000-uniform-1024-many": [
-    {
-      "name": "Windowjoin",
-      "ms": [
-        12.97845,
-        13.82059,
-        19.6653
-      ],
-      "warm": 0.06346,
-      "peak": 357.1,
-      "ahead": "\u2014",
-      "strategy": "schedule",
-      "retained": 83745280
-    },
-    {
-      "name": "pandas",
-      "ms": [
-        79.38929,
-        814.62996,
-        8007.55674
-      ],
-      "warm": 80.07443,
-      "peak": 368.6,
-      "ahead": "1",
-      "strategy": null,
-      "retained": null
-    },
-    {
-      "name": "Polars",
-      "ms": [
-        96.01463,
-        776.80113,
-        7887.8367
-      ],
-      "warm": 76.0165,
-      "peak": 857.8,
-      "ahead": "1",
-      "strategy": null,
-      "retained": null
-    },
-    {
-      "name": "v0.3.0",
-      "ms": [
-        578.59229,
-        580.89889,
-        599.51146
-      ],
-      "warm": 0.20487,
-      "peak": 506.2,
-      "ahead": "1",
-      "strategy": "columns",
-      "retained": 240000000
-    }
-  ],
-  "1000000-uniform-1024-shuffled-fresh": [
-    {
-      "name": "Windowjoin",
-      "ms": [
-        17.64607
-      ],
-      "build": 17.5032,
-      "query": 0.1378,
-      "strategy": "extended",
-      "retained": 16340224
-    },
-    {
-      "name": "pandas",
-      "ms": [
-        22.84366
-      ],
-      "build": 0.0,
-      "query": 22.5285,
-      "strategy": null,
-      "retained": null
-    },
-    {
-      "name": "Polars",
-      "ms": [
-        14.7317
-      ],
-      "build": 0.0,
-      "query": 14.61654,
-      "strategy": null,
-      "retained": null
-    },
-    {
-      "name": "v0.3.0",
-      "ms": [
-        101.99404
-      ],
-      "build": 101.69382,
-      "query": 0.31074,
-      "strategy": "columns",
-      "retained": 24000000
-    }
-  ],
-  "1000000-uniform-1000000-shuffled-fresh": [
-    {
-      "name": "Windowjoin",
-      "ms": [
-        56.44802
-      ],
-      "build": 17.76839,
-      "query": 38.65926,
-      "strategy": "extended",
-      "retained": 16340224
-    },
-    {
-      "name": "pandas",
-      "ms": [
-        57.32805
-      ],
-      "build": 0.0,
-      "query": 57.04695,
-      "strategy": null,
-      "retained": null
-    },
-    {
-      "name": "Polars",
-      "ms": [
-        53.43088
-      ],
-      "build": 0.0,
-      "query": 53.27564,
-      "strategy": null,
-      "retained": null
-    },
-    {
-      "name": "v0.3.0",
-      "ms": [
-        310.71942
-      ],
-      "build": 104.7976,
-      "query": 205.91971,
-      "strategy": "columns",
-      "retained": 24000000
-    }
-  ],
-  "10000000-uniform-1024-shuffled-fresh": [
-    {
-      "name": "Windowjoin",
-      "ms": [
-        136.11913
-      ],
-      "build": 135.80307,
-      "query": 0.33343,
-      "strategy": "extended",
-      "retained": 97340160
-    },
-    {
-      "name": "pandas",
-      "ms": [
-        85.89828
-      ],
-      "build": 0.0,
-      "query": 85.50103,
-      "strategy": null,
-      "retained": null
-    },
-    {
-      "name": "Polars",
-      "ms": [
-        81.89227
-      ],
-      "build": 0.0,
-      "query": 81.72625,
-      "strategy": null,
-      "retained": null
-    },
-    {
-      "name": "v0.3.0",
-      "ms": [
-        1308.83717
-      ],
-      "build": 1308.13859,
-      "query": 0.68943,
-      "strategy": "columns",
-      "retained": 240000000
-    }
-  ],
-  "1000000-uniform-1024-wide-fresh": [
-    {
-      "name": "Windowjoin",
-      "ms": [
-        1.62945
-      ],
-      "build": 1.4989,
-      "query": 0.12239,
-      "strategy": "schedule",
-      "retained": 10097176
-    },
-    {
-      "name": "pandas",
-      "ms": [
-        8.57837
-      ],
-      "build": 0.0,
-      "query": 8.33016,
-      "strategy": null,
-      "retained": null
-    },
-    {
-      "name": "Polars",
-      "ms": [
-        8.0657
-      ],
-      "build": 0.0,
-      "query": 7.9474,
-      "strategy": null,
-      "retained": null
-    },
-    {
-      "name": "v0.3.0",
-      "ms": [
-        3.53667
-      ],
-      "build": 3.41404,
-      "query": 0.13645,
-      "strategy": "packed",
-      "retained": 9495296
-    }
-  ],
-  "1000000-uniform-1024-wide": [
-    {
-      "name": "Windowjoin",
-      "ms": [
-        2.21594,
-        3.00119,
-        10.88165
-      ],
-      "warm": 0.08093,
-      "peak": 79.7,
-      "ahead": "\u2014",
-      "strategy": "schedule",
-      "retained": 10097176
-    },
-    {
-      "name": "pandas",
-      "ms": [
-        9.38136,
-        81.5649,
-        796.8399
-      ],
-      "warm": 7.84117,
+      "warm": 26.88175,
       "peak": 162.6,
       "ahead": "1",
       "strategy": null,
@@ -1037,354 +1037,170 @@
     {
       "name": "Polars",
       "ms": [
-        8.54818,
-        78.88163,
-        805.10879
+        23.48607,
+        176.70337,
+        1745.84305
       ],
-      "warm": 7.44194,
-      "peak": 188.5,
+      "warm": 17.11494,
+      "peak": 252.2,
       "ahead": "1",
       "strategy": null,
       "retained": null
     },
     {
-      "name": "v0.3.0",
+      "name": "v0.4.0",
       "ms": [
-        6.6275,
-        7.60683,
-        16.69455
+        3.17027,
+        3.86527,
+        9.14387
       ],
-      "warm": 0.09169,
-      "peak": 79.2,
-      "ahead": "1",
-      "strategy": "packed",
-      "retained": 9495296
-    }
-  ],
-  "1000000-uniform-1000000-wide-fresh": [
-    {
-      "name": "Windowjoin",
-      "ms": [
-        7.03828
-      ],
-      "build": 1.28337,
-      "query": 5.55512,
-      "strategy": "schedule",
-      "retained": 10097176
-    },
-    {
-      "name": "pandas",
-      "ms": [
-        29.50486
-      ],
-      "build": 0.0,
-      "query": 29.23771,
-      "strategy": null,
-      "retained": null
-    },
-    {
-      "name": "Polars",
-      "ms": [
-        25.13751
-      ],
-      "build": 0.0,
-      "query": 25.01925,
-      "strategy": null,
-      "retained": null
-    },
-    {
-      "name": "v0.3.0",
-      "ms": [
-        20.27253
-      ],
-      "build": 3.47892,
-      "query": 16.87884,
-      "strategy": "packed",
-      "retained": 9495296
-    }
-  ],
-  "1000000-uniform-1000000-wide": [
-    {
-      "name": "Windowjoin",
-      "ms": [
-        10.5912
-      ],
-      "warm": 6.39938,
-      "peak": 140.2,
-      "ahead": "\u2014",
-      "strategy": "schedule",
-      "retained": 10097176
-    },
-    {
-      "name": "pandas",
-      "ms": [
-        31.41614
-      ],
-      "warm": 31.01523,
-      "peak": 222.9,
-      "ahead": "1",
-      "strategy": null,
-      "retained": null
-    },
-    {
-      "name": "Polars",
-      "ms": [
-        31.77271
-      ],
-      "warm": 31.49778,
-      "peak": 257.6,
-      "ahead": "1",
-      "strategy": null,
-      "retained": null
-    },
-    {
-      "name": "v0.3.0",
-      "ms": [
-        23.38721
-      ],
-      "warm": 16.9903,
-      "peak": 140.3,
-      "ahead": "1",
-      "strategy": "packed",
-      "retained": 9495296
-    }
-  ],
-  "1000000-skew-1024-wide-fresh": [
-    {
-      "name": "Windowjoin",
-      "ms": [
-        3.19917
-      ],
-      "build": 3.01098,
-      "query": 0.18758,
-      "strategy": "pages",
-      "retained": 10097176
-    },
-    {
-      "name": "pandas",
-      "ms": [
-        9.78059
-      ],
-      "build": 0.0,
-      "query": 9.35346,
-      "strategy": null,
-      "retained": null
-    },
-    {
-      "name": "Polars",
-      "ms": [
-        11.75112
-      ],
-      "build": 0.0,
-      "query": 11.61297,
-      "strategy": null,
-      "retained": null
-    },
-    {
-      "name": "v0.3.0",
-      "ms": [
-        3.27654
-      ],
-      "build": 3.06613,
-      "query": 0.21101,
-      "strategy": "packed",
-      "retained": 9495296
-    }
-  ],
-  "1000000-skew-1024-wide": [
-    {
-      "name": "Windowjoin",
-      "ms": [
-        8.28013,
-        9.95395,
-        22.14245
-      ],
-      "warm": 0.1341,
-      "peak": 86.1,
-      "ahead": "\u2014",
-      "strategy": "pages",
-      "retained": 10097176
-    },
-    {
-      "name": "pandas",
-      "ms": [
-        11.70744,
-        97.85886,
-        897.67795
-      ],
-      "warm": 8.66493,
-      "peak": 177.7,
-      "ahead": "1",
-      "strategy": null,
-      "retained": null
-    },
-    {
-      "name": "Polars",
-      "ms": [
-        14.97725,
-        123.75209,
-        1117.53762
-      ],
-      "warm": 10.73248,
-      "peak": 220.7,
-      "ahead": "1",
-      "strategy": null,
-      "retained": null
-    },
-    {
-      "name": "v0.3.0",
-      "ms": [
-        5.5964,
-        8.13772,
-        22.53387
-      ],
-      "warm": 0.15482,
-      "peak": 86.0,
-      "ahead": "80",
-      "strategy": "packed",
-      "retained": 9495296
-    }
-  ],
-  "1000000-skew-1000000-wide-fresh": [
-    {
-      "name": "Windowjoin",
-      "ms": [
-        18.58569
-      ],
-      "build": 3.14592,
-      "query": 15.44587,
-      "strategy": "pages",
-      "retained": 10097176
-    },
-    {
-      "name": "pandas",
-      "ms": [
-        29.56114
-      ],
-      "build": 0.0,
-      "query": 29.13458,
-      "strategy": null,
-      "retained": null
-    },
-    {
-      "name": "Polars",
-      "ms": [
-        22.06875
-      ],
-      "build": 0.0,
-      "query": 21.91145,
-      "strategy": null,
-      "retained": null
-    },
-    {
-      "name": "v0.3.0",
-      "ms": [
-        17.46736
-      ],
-      "build": 3.17859,
-      "query": 14.24148,
-      "strategy": "packed",
-      "retained": 9495296
-    }
-  ],
-  "1000000-skew-1000000-wide": [
-    {
-      "name": "Windowjoin",
-      "ms": [
-        24.83828
-      ],
-      "warm": 16.77716,
-      "peak": 147.0,
-      "ahead": "\u2014",
-      "strategy": "pages",
-      "retained": 10097176
-    },
-    {
-      "name": "pandas",
-      "ms": [
-        32.27766
-      ],
-      "warm": 31.42759,
-      "peak": 223.9,
-      "ahead": "1",
-      "strategy": null,
-      "retained": null
-    },
-    {
-      "name": "Polars",
-      "ms": [
-        29.61109
-      ],
-      "warm": 29.23167,
-      "peak": 276.0,
-      "ahead": "1",
-      "strategy": null,
-      "retained": null
-    },
-    {
-      "name": "v0.3.0",
-      "ms": [
-        23.02174
-      ],
-      "warm": 14.63641,
-      "peak": 146.9,
+      "warm": 0.05,
+      "peak": 80.9,
       "ahead": "outside run",
-      "strategy": "packed",
-      "retained": 9495296
+      "strategy": "schedule",
+      "retained": 10097176
     }
   ],
-  "10000000-uniform-1024-wide-fresh": [
+  "1000000-uniform-1000000-many-fresh": [
     {
       "name": "Windowjoin",
       "ms": [
-        12.37929
+        9.45189
       ],
-      "build": 11.9749,
-      "query": 0.42249,
+      "build": 1.45852,
+      "query": 7.94864,
       "strategy": "schedule",
-      "retained": 83745280
+      "retained": 10097176
     },
     {
       "name": "pandas",
       "ms": [
-        47.1971
+        59.77186
       ],
       "build": 0.0,
-      "query": 46.87934,
+      "query": 59.32024,
       "strategy": null,
       "retained": null
     },
     {
       "name": "Polars",
       "ms": [
-        70.09808
+        74.6363
       ],
       "build": 0.0,
-      "query": 69.9499,
+      "query": 74.45679,
       "strategy": null,
       "retained": null
     },
     {
-      "name": "v0.3.0",
+      "name": "v0.4.0",
       "ms": [
-        27.40301
+        9.34258
       ],
-      "build": 26.97261,
-      "query": 0.42848,
-      "strategy": "packed",
-      "retained": 83745280
+      "build": 1.53791,
+      "query": 7.81306,
+      "strategy": "schedule",
+      "retained": 10097176
     }
   ],
-  "10000000-uniform-1024-wide": [
+  "1000000-uniform-1000000-many": [
     {
       "name": "Windowjoin",
       "ms": [
-        13.19106,
-        15.08753,
-        26.71265
+        15.52604
       ],
-      "warm": 0.12863,
-      "peak": 355.1,
+      "warm": 10.10467,
+      "peak": 141.8,
+      "ahead": "\u2014",
+      "strategy": "schedule",
+      "retained": 10097176
+    },
+    {
+      "name": "pandas",
+      "ms": [
+        64.04213
+      ],
+      "warm": 63.19178,
+      "peak": 223.1,
+      "ahead": "1",
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "Polars",
+      "ms": [
+        82.74343
+      ],
+      "warm": 82.35054,
+      "peak": 337.3,
+      "ahead": "1",
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "v0.4.0",
+      "ms": [
+        12.60123
+      ],
+      "warm": 9.784,
+      "peak": 141.8,
+      "ahead": "outside run",
+      "strategy": "schedule",
+      "retained": 10097176
+    }
+  ],
+  "10000000-uniform-1024-many-fresh": [
+    {
+      "name": "Windowjoin",
+      "ms": [
+        12.21886
+      ],
+      "build": 12.00113,
+      "query": 0.21479,
+      "strategy": "schedule",
+      "retained": 83745280
+    },
+    {
+      "name": "pandas",
+      "ms": [
+        79.85256
+      ],
+      "build": 0.0,
+      "query": 79.43372,
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "Polars",
+      "ms": [
+        86.02859
+      ],
+      "build": 0.0,
+      "query": 85.85195,
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "v0.4.0",
+      "ms": [
+        12.62312
+      ],
+      "build": 12.40045,
+      "query": 0.21199,
+      "strategy": "schedule",
+      "retained": 83745280
+    }
+  ],
+  "10000000-uniform-1024-many": [
+    {
+      "name": "Windowjoin",
+      "ms": [
+        12.97396,
+        14.28156,
+        18.70645
+      ],
+      "warm": 0.0468,
+      "peak": 357.2,
       "ahead": "\u2014",
       "strategy": "schedule",
       "retained": 83745280
@@ -1392,107 +1208,11 @@
     {
       "name": "pandas",
       "ms": [
-        46.18551,
-        466.62757,
-        4888.54842
+        80.97171,
+        833.46702,
+        8222.06168
       ],
-      "warm": 49.04082,
-      "peak": 367.3,
-      "ahead": "1",
-      "strategy": null,
-      "retained": null
-    },
-    {
-      "name": "Polars",
-      "ms": [
-        111.24395,
-        834.74937,
-        8260.57925
-      ],
-      "warm": 77.89093,
-      "peak": 873.3,
-      "ahead": "1",
-      "strategy": null,
-      "retained": null
-    },
-    {
-      "name": "v0.3.0",
-      "ms": [
-        29.59958,
-        32.0033,
-        54.98665
-      ],
-      "warm": 0.23811,
-      "peak": 356.0,
-      "ahead": "1",
-      "strategy": "packed",
-      "retained": 83745280
-    }
-  ],
-  "10000000-skew-1024-wide-fresh": [
-    {
-      "name": "Windowjoin",
-      "ms": [
-        34.66287
-      ],
-      "build": 34.01608,
-      "query": 0.64367,
-      "strategy": "pages",
-      "retained": 83745280
-    },
-    {
-      "name": "pandas",
-      "ms": [
-        45.47711
-      ],
-      "build": 0.0,
-      "query": 45.09022,
-      "strategy": null,
-      "retained": null
-    },
-    {
-      "name": "Polars",
-      "ms": [
-        150.80843
-      ],
-      "build": 0.0,
-      "query": 150.63243,
-      "strategy": null,
-      "retained": null
-    },
-    {
-      "name": "v0.3.0",
-      "ms": [
-        35.94658
-      ],
-      "build": 35.24142,
-      "query": 0.66774,
-      "strategy": "packed",
-      "retained": 83745280
-    }
-  ],
-  "10000000-skew-1024-wide": [
-    {
-      "name": "Windowjoin",
-      "ms": [
-        36.12049,
-        39.96364,
-        75.1697
-      ],
-      "warm": 0.39107,
-      "peak": 358.0,
-      "ahead": "\u2014",
-      "strategy": "pages",
-      "retained": 83745280
-    },
-    {
-      "name": "pandas",
-      "ms": [
-        48.21046,
-        465.87013,
-        4666.17349
-      ],
-      "warm": 46.67274,
+      "warm": 79.70781,
       "peak": 368.7,
       "ahead": "1",
       "strategy": null,
@@ -1501,27 +1221,587 @@
     {
       "name": "Polars",
       "ms": [
-        166.71097,
-        1614.93521,
-        16036.72638
+        104.44557,
+        953.43327,
+        8625.60756
       ],
-      "warm": 158.61149,
-      "peak": 737.4,
+      "warm": 82.52199,
+      "peak": 811.6,
       "ahead": "1",
       "strategy": null,
       "retained": null
     },
     {
-      "name": "v0.3.0",
+      "name": "v0.4.0",
       "ms": [
-        36.68694,
-        40.49748,
-        75.68632
+        12.73367,
+        13.67339,
+        18.27278
       ],
-      "warm": 0.39059,
-      "peak": 358.5,
+      "warm": 0.04426,
+      "peak": 357.2,
+      "ahead": "outside run",
+      "strategy": "schedule",
+      "retained": 83745280
+    }
+  ],
+  "1000000-uniform-1024-wide-fresh": [
+    {
+      "name": "Windowjoin",
+      "ms": [
+        1.47904
+      ],
+      "build": 1.23771,
+      "query": 0.21113,
+      "strategy": "schedule",
+      "retained": 10097176
+    },
+    {
+      "name": "pandas",
+      "ms": [
+        11.17221
+      ],
+      "build": 0.0,
+      "query": 10.67525,
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "Polars",
+      "ms": [
+        9.2698
+      ],
+      "build": 0.0,
+      "query": 9.06066,
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "v0.4.0",
+      "ms": [
+        1.51173
+      ],
+      "build": 1.36565,
+      "query": 0.15543,
+      "strategy": "schedule",
+      "retained": 10097176
+    }
+  ],
+  "1000000-uniform-1024-wide": [
+    {
+      "name": "Windowjoin",
+      "ms": [
+        6.01508,
+        6.98837,
+        16.14268
+      ],
+      "warm": 0.09816,
+      "peak": 79.2,
+      "ahead": "\u2014",
+      "strategy": "schedule",
+      "retained": 10097176
+    },
+    {
+      "name": "pandas",
+      "ms": [
+        12.71009,
+        110.05936,
+        1062.69619
+      ],
+      "warm": 10.42871,
+      "peak": 162.7,
       "ahead": "1",
-      "strategy": "packed",
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "Polars",
+      "ms": [
+        13.5761,
+        106.61332,
+        1016.771
+      ],
+      "warm": 9.86665,
+      "peak": 188.4,
+      "ahead": "1",
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "v0.4.0",
+      "ms": [
+        2.24047,
+        3.26306,
+        11.57792
+      ],
+      "warm": 0.09326,
+      "peak": 79.7,
+      "ahead": "outside run",
+      "strategy": "schedule",
+      "retained": 10097176
+    }
+  ],
+  "1000000-uniform-1000000-wide-fresh": [
+    {
+      "name": "Windowjoin",
+      "ms": [
+        7.46792
+      ],
+      "build": 1.28979,
+      "query": 6.17635,
+      "strategy": "schedule",
+      "retained": 10097176
+    },
+    {
+      "name": "pandas",
+      "ms": [
+        30.84027
+      ],
+      "build": 0.0,
+      "query": 30.39621,
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "Polars",
+      "ms": [
+        24.69967
+      ],
+      "build": 0.0,
+      "query": 24.51311,
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "v0.4.0",
+      "ms": [
+        7.94808
+      ],
+      "build": 1.40652,
+      "query": 6.46907,
+      "strategy": "schedule",
+      "retained": 10097176
+    }
+  ],
+  "1000000-uniform-1000000-wide": [
+    {
+      "name": "Windowjoin",
+      "ms": [
+        9.44398
+      ],
+      "warm": 7.64189,
+      "peak": 137.4,
+      "ahead": "\u2014",
+      "strategy": "schedule",
+      "retained": 10097176
+    },
+    {
+      "name": "pandas",
+      "ms": [
+        34.91767
+      ],
+      "warm": 34.10351,
+      "peak": 215.4,
+      "ahead": "1",
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "Polars",
+      "ms": [
+        28.06787
+      ],
+      "warm": 27.65669,
+      "peak": 258.4,
+      "ahead": "1",
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "v0.4.0",
+      "ms": [
+        9.09158
+      ],
+      "warm": 6.52127,
+      "peak": 141.7,
+      "ahead": "outside run",
+      "strategy": "schedule",
+      "retained": 10097176
+    }
+  ],
+  "1000000-skew-1024-wide-fresh": [
+    {
+      "name": "Windowjoin",
+      "ms": [
+        2.92941
+      ],
+      "build": 2.71036,
+      "query": 0.21304,
+      "strategy": "pages",
+      "retained": 10097176
+    },
+    {
+      "name": "pandas",
+      "ms": [
+        8.40378
+      ],
+      "build": 0.0,
+      "query": 8.10463,
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "Polars",
+      "ms": [
+        16.93122
+      ],
+      "build": 0.0,
+      "query": 16.81392,
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "v0.4.0",
+      "ms": [
+        2.93708
+      ],
+      "build": 2.72114,
+      "query": 0.21555,
+      "strategy": "pages",
+      "retained": 10097176
+    }
+  ],
+  "1000000-skew-1024-wide": [
+    {
+      "name": "Windowjoin",
+      "ms": [
+        5.80345,
+        7.64408,
+        26.3066
+      ],
+      "warm": 0.19173,
+      "peak": 85.9,
+      "ahead": "\u2014",
+      "strategy": "pages",
+      "retained": 10097176
+    },
+    {
+      "name": "pandas",
+      "ms": [
+        8.89305,
+        69.71552,
+        682.80038
+      ],
+      "warm": 6.61646,
+      "peak": 177.6,
+      "ahead": "1",
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "Polars",
+      "ms": [
+        17.65472,
+        139.20462,
+        1376.43121
+      ],
+      "warm": 13.33102,
+      "peak": 226.9,
+      "ahead": "1",
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "v0.4.0",
+      "ms": [
+        3.71454,
+        8.00447,
+        26.10996
+      ],
+      "warm": 0.19334,
+      "peak": 86.0,
+      "ahead": "outside run",
+      "strategy": "pages",
+      "retained": 10097176
+    }
+  ],
+  "1000000-skew-1000000-wide-fresh": [
+    {
+      "name": "Windowjoin",
+      "ms": [
+        20.00184
+      ],
+      "build": 3.37082,
+      "query": 16.75325,
+      "strategy": "pages",
+      "retained": 10097176
+    },
+    {
+      "name": "pandas",
+      "ms": [
+        31.52952
+      ],
+      "build": 0.0,
+      "query": 31.20355,
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "Polars",
+      "ms": [
+        29.58214
+      ],
+      "build": 0.0,
+      "query": 29.39475,
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "v0.4.0",
+      "ms": [
+        19.65021
+      ],
+      "build": 3.16613,
+      "query": 16.51979,
+      "strategy": "pages",
+      "retained": 10097176
+    }
+  ],
+  "1000000-skew-1000000-wide": [
+    {
+      "name": "Windowjoin",
+      "ms": [
+        19.30447
+      ],
+      "warm": 16.05146,
+      "peak": 147.0,
+      "ahead": "\u2014",
+      "strategy": "pages",
+      "retained": 10097176
+    },
+    {
+      "name": "pandas",
+      "ms": [
+        33.21541
+      ],
+      "warm": 32.67168,
+      "peak": 224.3,
+      "ahead": "1",
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "Polars",
+      "ms": [
+        29.43689
+      ],
+      "warm": 29.1849,
+      "peak": 279.6,
+      "ahead": "1",
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "v0.4.0",
+      "ms": [
+        19.28017
+      ],
+      "warm": 16.04767,
+      "peak": 147.1,
+      "ahead": "outside run",
+      "strategy": "pages",
+      "retained": 10097176
+    }
+  ],
+  "10000000-uniform-1024-wide-fresh": [
+    {
+      "name": "Windowjoin",
+      "ms": [
+        12.37123
+      ],
+      "build": 11.95973,
+      "query": 0.41466,
+      "strategy": "schedule",
+      "retained": 83745280
+    },
+    {
+      "name": "pandas",
+      "ms": [
+        45.4403
+      ],
+      "build": 0.0,
+      "query": 44.89876,
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "Polars",
+      "ms": [
+        72.68154
+      ],
+      "build": 0.0,
+      "query": 72.50181,
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "v0.4.0",
+      "ms": [
+        12.56464
+      ],
+      "build": 12.09539,
+      "query": 0.41982,
+      "strategy": "schedule",
+      "retained": 83745280
+    }
+  ],
+  "10000000-uniform-1024-wide": [
+    {
+      "name": "Windowjoin",
+      "ms": [
+        12.48955,
+        15.21622,
+        31.50946
+      ],
+      "warm": 0.1573,
+      "peak": 354.5,
+      "ahead": "\u2014",
+      "strategy": "schedule",
+      "retained": 83745280
+    },
+    {
+      "name": "pandas",
+      "ms": [
+        44.5831,
+        442.20998,
+        4667.60848
+      ],
+      "warm": 46.5366,
+      "peak": 368.7,
+      "ahead": "1",
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "Polars",
+      "ms": [
+        92.53474,
+        792.47978,
+        7956.06417
+      ],
+      "warm": 76.5121,
+      "peak": 845.6,
+      "ahead": "1",
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "v0.4.0",
+      "ms": [
+        12.24568,
+        14.42775,
+        25.66254
+      ],
+      "warm": 0.12164,
+      "peak": 354.0,
+      "ahead": "outside run",
+      "strategy": "schedule",
+      "retained": 83745280
+    }
+  ],
+  "10000000-skew-1024-wide-fresh": [
+    {
+      "name": "Windowjoin",
+      "ms": [
+        23.67547
+      ],
+      "build": 22.94556,
+      "query": 0.72801,
+      "strategy": "pages",
+      "retained": 83745280
+    },
+    {
+      "name": "pandas",
+      "ms": [
+        33.81688
+      ],
+      "build": 0.0,
+      "query": 33.46738,
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "Polars",
+      "ms": [
+        66.34612
+      ],
+      "build": 0.0,
+      "query": 66.22519,
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "v0.4.0",
+      "ms": [
+        25.70998
+      ],
+      "build": 24.9418,
+      "query": 0.76001,
+      "strategy": "pages",
+      "retained": 83745280
+    }
+  ],
+  "10000000-skew-1024-wide": [
+    {
+      "name": "Windowjoin",
+      "ms": [
+        25.20738,
+        28.33984,
+        45.56716
+      ],
+      "warm": 0.19036,
+      "peak": 358.2,
+      "ahead": "\u2014",
+      "strategy": "pages",
+      "retained": 83745280
+    },
+    {
+      "name": "pandas",
+      "ms": [
+        36.88121,
+        342.9992,
+        3430.10556
+      ],
+      "warm": 33.48826,
+      "peak": 367.8,
+      "ahead": "1",
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "Polars",
+      "ms": [
+        82.23204,
+        806.80716,
+        8549.01428
+      ],
+      "warm": 85.05556,
+      "peak": 858.8,
+      "ahead": "1",
+      "strategy": null,
+      "retained": null
+    },
+    {
+      "name": "v0.4.0",
+      "ms": [
+        27.31614,
+        29.98907,
+        47.48004
+      ],
+      "warm": 0.19286,
+      "peak": 358.2,
+      "ahead": "1",
+      "strategy": "pages",
       "retained": 83745280
     }
   ],
@@ -1529,73 +1809,73 @@
     {
       "name": "Windowjoin",
       "ms": [
-        1.33606
+        1.43869
       ],
-      "build": 1.22526,
-      "query": 0.10737,
+      "build": 1.23428,
+      "query": 0.13998,
       "strategy": "schedule",
       "retained": 10097176
     },
     {
       "name": "pandas",
       "ms": [
-        9.83676
+        12.80289
       ],
       "build": 0.0,
-      "query": 9.56522,
+      "query": 12.33274,
       "strategy": null,
       "retained": null
     },
     {
       "name": "Polars",
       "ms": [
-        7.44157
+        9.906
       ],
       "build": 0.0,
-      "query": 7.33012,
+      "query": 9.72846,
       "strategy": null,
       "retained": null
     },
     {
       "name": "DuckDB",
       "ms": [
-        62.45862
+        66.93323
       ],
       "build": 0.0,
-      "query": 61.4265,
+      "query": 65.54757,
       "strategy": null,
       "retained": null
     },
     {
       "name": "Iceblood",
       "ms": [
-        80.79442
+        75.36429
       ],
       "build": 0.0,
-      "query": 30.58519,
+      "query": 27.51093,
       "strategy": null,
       "retained": null
     },
     {
-      "name": "v0.3.0",
+      "name": "v0.4.0",
       "ms": [
-        2.8212
+        1.34836
       ],
-      "build": 2.70341,
-      "query": 0.12555,
-      "strategy": "packed",
-      "retained": 9495296
+      "build": 1.23196,
+      "query": 0.12247,
+      "strategy": "schedule",
+      "retained": 10097176
     }
   ],
   "1000000-uniform-1024-compact": [
     {
       "name": "Windowjoin",
       "ms": [
-        2.85764,
-        3.67609,
-        10.91119
+        3.39067,
+        4.94102,
+        13.86366
       ],
-      "warm": 0.07656,
+      "warm": 0.09616,
       "peak": 78.5,
       "ahead": "\u2014",
       "strategy": "schedule",
@@ -1604,12 +1884,12 @@
     {
       "name": "pandas",
       "ms": [
-        9.90314,
-        85.20528,
-        835.71202
+        16.35238,
+        123.59677,
+        1235.11113
       ],
-      "warm": 8.23229,
-      "peak": 162.1,
+      "warm": 11.97048,
+      "peak": 162.2,
       "ahead": "1",
       "strategy": null,
       "retained": null
@@ -1617,12 +1897,12 @@
     {
       "name": "Polars",
       "ms": [
-        11.93164,
-        82.05316,
-        788.48357
+        13.1776,
+        102.45326,
+        1018.52393
       ],
-      "warm": 7.28989,
-      "peak": 186.5,
+      "warm": 9.93424,
+      "peak": 187.8,
       "ahead": "1",
       "strategy": null,
       "retained": null
@@ -1630,12 +1910,12 @@
     {
       "name": "DuckDB",
       "ms": [
-        70.04256,
-        638.61929,
-        6420.43698
+        71.19227,
+        720.62244,
+        7117.79245
       ],
-      "warm": 63.52198,
-      "peak": 339.0,
+      "warm": 70.16981,
+      "peak": 340.5,
       "ahead": "1",
       "strategy": null,
       "retained": null
@@ -1643,100 +1923,100 @@
     {
       "name": "Iceblood",
       "ms": [
-        84.91371,
-        351.59595,
-        2757.00089
+        76.6215,
+        348.58833,
+        2843.63012
       ],
-      "warm": 25.38001,
-      "peak": 522.2,
+      "warm": 26.41985,
+      "peak": 489.8,
       "ahead": "1",
       "strategy": null,
       "retained": null
     },
     {
-      "name": "v0.3.0",
+      "name": "v0.4.0",
       "ms": [
-        3.60261,
-        4.56203,
-        12.67697
+        2.10186,
+        2.96665,
+        9.73266
       ],
-      "warm": 0.08266,
+      "warm": 0.07487,
       "peak": 78.8,
-      "ahead": "1",
-      "strategy": "packed",
-      "retained": 9495296
+      "ahead": "outside run",
+      "strategy": "schedule",
+      "retained": 10097176
     }
   ],
   "1000000-uniform-1000000-compact-fresh": [
     {
       "name": "Windowjoin",
       "ms": [
-        6.29595
+        7.74094
       ],
-      "build": 1.58243,
-      "query": 4.65245,
+      "build": 1.90051,
+      "query": 5.84696,
       "strategy": "schedule",
       "retained": 10097176
     },
     {
       "name": "pandas",
       "ms": [
-        30.90931
+        31.81073
       ],
       "build": 0.0,
-      "query": 30.64779,
+      "query": 31.35364,
       "strategy": null,
       "retained": null
     },
     {
       "name": "Polars",
       "ms": [
-        27.49972
+        23.94846
       ],
       "build": 0.0,
-      "query": 27.36671,
+      "query": 23.77415,
       "strategy": null,
       "retained": null
     },
     {
       "name": "DuckDB",
       "ms": [
-        174.42041
+        179.93474
       ],
       "build": 0.0,
-      "query": 173.14842,
+      "query": 178.51979,
       "strategy": null,
       "retained": null
     },
     {
       "name": "Iceblood",
       "ms": [
-        178.66162
+        161.40665
       ],
       "build": 0.0,
-      "query": 75.65867,
+      "query": 63.15083,
       "strategy": null,
       "retained": null
     },
     {
-      "name": "v0.3.0",
+      "name": "v0.4.0",
       "ms": [
-        19.00887
+        7.69642
       ],
-      "build": 2.8506,
-      "query": 16.1003,
-      "strategy": "packed",
-      "retained": 9495296
+      "build": 1.78196,
+      "query": 5.94131,
+      "strategy": "schedule",
+      "retained": 10097176
     }
   ],
   "1000000-uniform-1000000-compact": [
     {
       "name": "Windowjoin",
       "ms": [
-        7.70868
+        8.22534
       ],
-      "warm": 4.78069,
-      "peak": 129.9,
+      "warm": 5.9784,
+      "peak": 132.9,
       "ahead": "\u2014",
       "strategy": "schedule",
       "retained": 10097176
@@ -1744,10 +2024,10 @@
     {
       "name": "pandas",
       "ms": [
-        30.66522
+        33.5318
       ],
-      "warm": 30.2685,
-      "peak": 222.7,
+      "warm": 32.66708,
+      "peak": 207.6,
       "ahead": "1",
       "strategy": null,
       "retained": null
@@ -1755,10 +2035,10 @@
     {
       "name": "Polars",
       "ms": [
-        29.84202
+        29.39671
       ],
-      "warm": 29.59524,
-      "peak": 259.9,
+      "warm": 28.98319,
+      "peak": 257.9,
       "ahead": "1",
       "strategy": null,
       "retained": null
@@ -1766,10 +2046,10 @@
     {
       "name": "DuckDB",
       "ms": [
-        189.32608
+        191.24996
       ],
-      "warm": 188.14999,
-      "peak": 482.6,
+      "warm": 189.13918,
+      "peak": 470.4,
       "ahead": "1",
       "strategy": null,
       "retained": null
@@ -1777,98 +2057,98 @@
     {
       "name": "Iceblood",
       "ms": [
-        178.52923
+        165.4966
       ],
-      "warm": 69.86017,
-      "peak": 497.6,
+      "warm": 65.8415,
+      "peak": 505.9,
       "ahead": "1",
       "strategy": null,
       "retained": null
     },
     {
-      "name": "v0.3.0",
+      "name": "v0.4.0",
       "ms": [
-        20.09193
+        8.07895
       ],
-      "warm": 16.47794,
-      "peak": 125.6,
-      "ahead": "1",
-      "strategy": "packed",
-      "retained": 9495296
+      "warm": 6.04668,
+      "peak": 124.8,
+      "ahead": "outside run",
+      "strategy": "schedule",
+      "retained": 10097176
     }
   ],
   "1000000-skew-1024-compact-fresh": [
     {
       "name": "Windowjoin",
       "ms": [
-        2.78732
+        2.67007
       ],
-      "build": 2.59827,
-      "query": 0.19388,
+      "build": 2.45063,
+      "query": 0.22178,
       "strategy": "pages",
       "retained": 10097176
     },
     {
       "name": "pandas",
       "ms": [
-        10.49315
+        9.0364
       ],
       "build": 0.0,
-      "query": 10.06936,
+      "query": 8.7404,
       "strategy": null,
       "retained": null
     },
     {
       "name": "Polars",
       "ms": [
-        10.43621
+        17.40361
       ],
       "build": 0.0,
-      "query": 10.27252,
+      "query": 17.27975,
       "strategy": null,
       "retained": null
     },
     {
       "name": "DuckDB",
       "ms": [
-        57.67824
+        56.29973
       ],
       "build": 0.0,
-      "query": 56.44017,
+      "query": 55.08378,
       "strategy": null,
       "retained": null
     },
     {
       "name": "Iceblood",
       "ms": [
-        74.69487
+        90.52217
       ],
       "build": 0.0,
-      "query": 28.12803,
+      "query": 35.27787,
       "strategy": null,
       "retained": null
     },
     {
-      "name": "v0.3.0",
+      "name": "v0.4.0",
       "ms": [
-        2.64786
+        2.86177
       ],
-      "build": 2.4482,
-      "query": 0.2075,
-      "strategy": "packed",
-      "retained": 9495296
+      "build": 2.63384,
+      "query": 0.22462,
+      "strategy": "pages",
+      "retained": 10097176
     }
   ],
   "1000000-skew-1024-compact": [
     {
       "name": "Windowjoin",
       "ms": [
-        7.16481,
-        8.57497,
-        20.7012
+        4.29448,
+        6.27444,
+        23.83431
       ],
-      "warm": 0.11515,
-      "peak": 80.6,
+      "warm": 0.18629,
+      "peak": 80.5,
       "ahead": "\u2014",
       "strategy": "pages",
       "retained": 10097176
@@ -1876,12 +2156,12 @@
     {
       "name": "pandas",
       "ms": [
-        13.9196,
-        98.19664,
-        945.20873
+        9.25982,
+        72.86449,
+        713.33719
       ],
-      "warm": 9.1594,
-      "peak": 170.0,
+      "warm": 6.99758,
+      "peak": 169.3,
       "ahead": "1",
       "strategy": null,
       "retained": null
@@ -1889,12 +2169,12 @@
     {
       "name": "Polars",
       "ms": [
-        12.77299,
-        114.11874,
-        1163.06474
+        19.87909,
+        149.2319,
+        1473.51465
       ],
-      "warm": 11.23125,
-      "peak": 230.5,
+      "warm": 14.28801,
+      "peak": 226.9,
       "ahead": "1",
       "strategy": null,
       "retained": null
@@ -1902,12 +2182,12 @@
     {
       "name": "DuckDB",
       "ms": [
-        62.7439,
-        684.23636,
-        6934.5827
+        73.24048,
+        596.53812,
+        5960.1663
       ],
-      "warm": 63.99157,
-      "peak": 432.9,
+      "warm": 58.07302,
+      "peak": 410.4,
       "ahead": "1",
       "strategy": null,
       "retained": null
@@ -1915,100 +2195,100 @@
     {
       "name": "Iceblood",
       "ms": [
-        75.18946,
-        351.8638,
-        2818.30356
+        89.23435,
+        382.0524,
+        2970.45774
       ],
-      "warm": 25.10959,
-      "peak": 514.6,
+      "warm": 26.74204,
+      "peak": 527.3,
       "ahead": "1",
       "strategy": null,
       "retained": null
     },
     {
-      "name": "v0.3.0",
+      "name": "v0.4.0",
       "ms": [
-        4.33646,
-        5.94768,
-        19.69282
+        6.30692,
+        10.7929,
+        28.69326
       ],
-      "warm": 0.15199,
+      "warm": 0.19131,
       "peak": 79.4,
-      "ahead": "outside run",
-      "strategy": "packed",
-      "retained": 9495296
+      "ahead": "1",
+      "strategy": "pages",
+      "retained": 10097176
     }
   ],
   "1000000-skew-1000000-compact-fresh": [
     {
       "name": "Windowjoin",
       "ms": [
-        17.26844
+        18.82532
       ],
-      "build": 2.6558,
-      "query": 14.65348,
+      "build": 3.47414,
+      "query": 15.3411,
       "strategy": "pages",
       "retained": 10097176
     },
     {
       "name": "pandas",
       "ms": [
-        30.95694
+        30.3966
       ],
       "build": 0.0,
-      "query": 30.54538,
+      "query": 30.08372,
       "strategy": null,
       "retained": null
     },
     {
       "name": "Polars",
       "ms": [
-        24.74329
+        28.03845
       ],
       "build": 0.0,
-      "query": 24.57518,
+      "query": 27.8781,
       "strategy": null,
       "retained": null
     },
     {
       "name": "DuckDB",
       "ms": [
-        148.72307
+        149.02118
       ],
       "build": 0.0,
-      "query": 147.29887,
+      "query": 147.70711,
       "strategy": null,
       "retained": null
     },
     {
       "name": "Iceblood",
       "ms": [
-        165.27116
+        193.72593
       ],
       "build": 0.0,
-      "query": 70.59037,
+      "query": 85.87177,
       "strategy": null,
       "retained": null
     },
     {
-      "name": "v0.3.0",
+      "name": "v0.4.0",
       "ms": [
-        16.29361
+        18.9892
       ],
-      "build": 2.56887,
-      "query": 13.75207,
-      "strategy": "packed",
-      "retained": 9495296
+      "build": 3.67421,
+      "query": 15.33471,
+      "strategy": "pages",
+      "retained": 10097176
     }
   ],
   "1000000-skew-1000000-compact": [
     {
       "name": "Windowjoin",
       "ms": [
-        19.26186
+        21.20992
       ],
-      "warm": 15.38917,
-      "peak": 134.2,
+      "warm": 15.41675,
+      "peak": 134.0,
       "ahead": "\u2014",
       "strategy": "pages",
       "retained": 10097176
@@ -2016,10 +2296,10 @@
     {
       "name": "pandas",
       "ms": [
-        30.7981
+        31.77295
       ],
-      "warm": 30.00428,
-      "peak": 216.5,
+      "warm": 31.23999,
+      "peak": 224.3,
       "ahead": "1",
       "strategy": null,
       "retained": null
@@ -2027,10 +2307,10 @@
     {
       "name": "Polars",
       "ms": [
-        26.91117
+        32.0902
       ],
-      "warm": 26.53419,
-      "peak": 270.7,
+      "warm": 31.79702,
+      "peak": 273.6,
       "ahead": "1",
       "strategy": null,
       "retained": null
@@ -2038,10 +2318,10 @@
     {
       "name": "DuckDB",
       "ms": [
-        160.12219
+        155.94254
       ],
-      "warm": 157.85966,
-      "peak": 517.1,
+      "warm": 154.29718,
+      "peak": 511.5,
       "ahead": "1",
       "strategy": null,
       "retained": null
@@ -2049,85 +2329,85 @@
     {
       "name": "Iceblood",
       "ms": [
-        169.33937
+        199.29792
       ],
-      "warm": 73.73283,
-      "peak": 510.9,
+      "warm": 84.74196,
+      "peak": 513.8,
       "ahead": "1",
       "strategy": null,
       "retained": null
     },
     {
-      "name": "v0.3.0",
+      "name": "v0.4.0",
       "ms": [
-        19.67254
+        22.38596
       ],
-      "warm": 15.36244,
-      "peak": 133.8,
+      "warm": 16.31203,
+      "peak": 135.4,
       "ahead": "1",
-      "strategy": "packed",
-      "retained": 9495296
+      "strategy": "pages",
+      "retained": 10097176
     }
   ],
   "10000000-uniform-1024-compact-fresh": [
     {
       "name": "Windowjoin",
       "ms": [
-        12.97469
+        12.17205
       ],
-      "build": 12.40562,
-      "query": 0.40053,
+      "build": 11.7481,
+      "query": 0.41071,
       "strategy": "schedule",
       "retained": 83745280
     },
     {
       "name": "pandas",
       "ms": [
-        43.88989
+        38.08045
       ],
       "build": 0.0,
-      "query": 43.24347,
+      "query": 37.55589,
       "strategy": null,
       "retained": null
     },
     {
       "name": "Polars",
       "ms": [
-        71.07381
+        86.50346
       ],
       "build": 0.0,
-      "query": 70.90481,
+      "query": 86.32621,
       "strategy": null,
       "retained": null
     },
     {
       "name": "DuckDB",
       "ms": [
-        419.67269
+        424.88788
       ],
       "build": 0.0,
-      "query": 418.19216,
+      "query": 423.11653,
       "strategy": null,
       "retained": null
     },
     {
       "name": "Iceblood",
       "ms": [
-        563.63859
+        571.01818
       ],
       "build": 0.0,
-      "query": 233.13423,
+      "query": 238.53701,
       "strategy": null,
       "retained": null
     },
     {
-      "name": "v0.3.0",
+      "name": "v0.4.0",
       "ms": [
-        17.85089
+        11.83199
       ],
-      "build": 17.47273,
-      "query": 0.37682,
-      "strategy": "packed",
+      "build": 11.43991,
+      "query": 0.39542,
+      "strategy": "schedule",
       "retained": 83745280
     }
   ],
@@ -2135,12 +2415,12 @@
     {
       "name": "Windowjoin",
       "ms": [
-        13.14357,
-        15.0936,
-        27.28204
+        13.57289,
+        16.1889,
+        28.67403
       ],
-      "warm": 0.12283,
-      "peak": 354.7,
+      "warm": 0.13493,
+      "peak": 354.5,
       "ahead": "\u2014",
       "strategy": "schedule",
       "retained": 83745280
@@ -2148,12 +2428,12 @@
     {
       "name": "pandas",
       "ms": [
-        40.63729,
-        419.44292,
-        3969.40813
+        37.90045,
+        385.53876,
+        3803.75934
       ],
-      "warm": 39.20605,
-      "peak": 368.1,
+      "warm": 37.65568,
+      "peak": 367.9,
       "ahead": "1",
       "strategy": null,
       "retained": null
@@ -2161,12 +2441,12 @@
     {
       "name": "Polars",
       "ms": [
-        99.15445,
-        850.30885,
-        8041.1322
+        98.70462,
+        774.51076,
+        7704.36508
       ],
-      "warm": 77.06879,
-      "peak": 825.1,
+      "warm": 72.05793,
+      "peak": 880.7,
       "ahead": "1",
       "strategy": null,
       "retained": null
@@ -2174,12 +2454,12 @@
     {
       "name": "DuckDB",
       "ms": [
-        467.89535,
-        4478.9738,
-        45290.60477
+        439.40083,
+        4317.09763,
+        43737.262
       ],
-      "warm": 454.01747,
-      "peak": 1256.1,
+      "warm": 432.03329,
+      "peak": 1244.4,
       "ahead": "1",
       "strategy": null,
       "retained": null
@@ -2187,27 +2467,27 @@
     {
       "name": "Iceblood",
       "ms": [
-        556.82235,
-        2596.78084,
-        21499.49183
+        514.67797,
+        2490.07651,
+        20271.19047
       ],
-      "warm": 208.28951,
-      "peak": 1658.9,
+      "warm": 195.97844,
+      "peak": 1698.9,
       "ahead": "1",
       "strategy": null,
       "retained": null
     },
     {
-      "name": "v0.3.0",
+      "name": "v0.4.0",
       "ms": [
-        24.97743,
-        28.81619,
-        41.21597
+        12.72281,
+        15.05879,
+        28.14676
       ],
-      "warm": 0.12205,
-      "peak": 356.4,
-      "ahead": "1",
-      "strategy": "packed",
+      "warm": 0.12525,
+      "peak": 354.6,
+      "ahead": "outside run",
+      "strategy": "schedule",
       "retained": 83745280
     }
   ],
@@ -2215,61 +2495,61 @@
     {
       "name": "Windowjoin",
       "ms": [
-        41.10584
+        23.78307
       ],
-      "build": 40.34603,
-      "query": 0.75761,
+      "build": 22.98168,
+      "query": 0.78805,
       "strategy": "pages",
       "retained": 83745280
     },
     {
       "name": "pandas",
       "ms": [
-        47.63552
+        37.80618
       ],
       "build": 0.0,
-      "query": 47.22558,
+      "query": 37.38837,
       "strategy": null,
       "retained": null
     },
     {
       "name": "Polars",
       "ms": [
-        155.88988
+        69.47404
       ],
       "build": 0.0,
-      "query": 155.69824,
+      "query": 69.32744,
       "strategy": null,
       "retained": null
     },
     {
       "name": "DuckDB",
       "ms": [
-        626.80252
+        476.0238
       ],
       "build": 0.0,
-      "query": 625.41789,
+      "query": 474.47199,
       "strategy": null,
       "retained": null
     },
     {
       "name": "Iceblood",
       "ms": [
-        881.41097
+        499.6614
       ],
       "build": 0.0,
-      "query": 343.25295,
+      "query": 191.07985,
       "strategy": null,
       "retained": null
     },
     {
-      "name": "v0.3.0",
+      "name": "v0.4.0",
       "ms": [
-        40.7254
+        24.2357
       ],
-      "build": 39.94005,
-      "query": 0.79391,
-      "strategy": "packed",
+      "build": 23.46254,
+      "query": 0.73004,
+      "strategy": "pages",
       "retained": 83745280
     }
   ],
@@ -2277,11 +2557,11 @@
     {
       "name": "Windowjoin",
       "ms": [
-        38.15951,
-        41.98828,
-        78.54663
+        24.38298,
+        27.36731,
+        45.3978
       ],
-      "warm": 0.3999,
+      "warm": 0.19536,
       "peak": 359.1,
       "ahead": "\u2014",
       "strategy": "pages",
@@ -2290,12 +2570,12 @@
     {
       "name": "pandas",
       "ms": [
-        47.93861,
-        478.43239,
-        4709.71722
+        36.40654,
+        358.41846,
+        3568.33879
       ],
-      "warm": 46.92174,
-      "peak": 368.4,
+      "warm": 35.14403,
+      "peak": 368.5,
       "ahead": "1",
       "strategy": null,
       "retained": null
@@ -2303,12 +2583,12 @@
     {
       "name": "Polars",
       "ms": [
-        157.84983,
-        1626.92361,
-        16554.54575
+        98.12129,
+        914.68199,
+        9173.45958
       ],
-      "warm": 162.78601,
-      "peak": 781.0,
+      "warm": 90.52262,
+      "peak": 856.6,
       "ahead": "1",
       "strategy": null,
       "retained": null
@@ -2316,12 +2596,12 @@
     {
       "name": "DuckDB",
       "ms": [
-        643.47593,
-        6555.50895,
-        67910.04446
+        710.41633,
+        5356.73409,
+        53907.27868
       ],
-      "warm": 666.70962,
-      "peak": 2078.5,
+      "warm": 511.33472,
+      "peak": 2059.8,
       "ahead": "1",
       "strategy": null,
       "retained": null
@@ -2329,27 +2609,27 @@
     {
       "name": "Iceblood",
       "ms": [
-        876.85058,
-        3720.30058,
-        30956.84137
+        498.18396,
+        2159.91313,
+        17614.32492
       ],
-      "warm": 300.40084,
-      "peak": 1736.9,
+      "warm": 168.85845,
+      "peak": 1779.5,
       "ahead": "1",
       "strategy": null,
       "retained": null
     },
     {
-      "name": "v0.3.0",
+      "name": "v0.4.0",
       "ms": [
-        39.92809,
-        43.75315,
-        78.86738
+        27.45039,
+        30.34628,
+        48.00677
       ],
-      "warm": 0.38541,
-      "peak": 358.8,
+      "warm": 0.19513,
+      "peak": 359.0,
       "ahead": "1",
-      "strategy": "packed",
+      "strategy": "pages",
       "retained": 83745280
     }
   ]

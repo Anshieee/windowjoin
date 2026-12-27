@@ -1,171 +1,160 @@
-# Windowjoin 0.4.0 measurements
+# Windowjoin 0.5.0 measurements
 
-[First calls and ranges](FIRST.md) · [Release comparison](CHANGES.md) · [Warm queries and peak memory](RESULTS.md) · [Other match rules](MODES.md)
+## Shuffled rounds and uneven visit counts
 
-## Where it helps
+Windowjoin 0.5.0 recorded the lowest median first-call time in all three
+**shuffled-round** cases with 65,536 signed int64 groups. At 10M rows and
+1,024 probes, the first call fell from 124.63 ms to 44.28 ms. For a
+million probes on a million rows, the 0.5.0 range was 27.32–28.13 ms.
+The [raw trials](first/) include setup, construction of the signed-key
+directory, conversion, the first query and verification outside the timers.
 
-On 10M chronological rows with 65,536 groups visited in a repeating order,
-the median first call including setup took **12.66 ms** in Windowjoin 0.4.0,
-down from **558.85 ms** for the released 0.3.0 wheel on the same machine.
-The new representation verifies the group order and stores each group's
-offset within the repeated round. No row permutation is needed. In the
-separate reuse run, retained memory fell from 228.88 to 79.87 MiB and
-sampled process peak from 506.2 to 357.1 MiB. The median warm query fell
-from 0.205 to 0.063 ms per 1,024 probes.
+| History / probes | Visit pattern | 0.5.0 | 0.4.0 | pandas | Polars |
+|---|---|---:|---:|---:|---:|
+| 1M / 1,024 | Shuffled | **8.35** | 18.36 | 27.48 | 14.92 |
+| 1M / 1M | Shuffled | **27.66** | 65.45 | 78.58 | 69.66 |
+| 10M / 1,024 | Shuffled | **44.28** | 124.63 | 80.46 | 88.52 |
+| 1M / 1,024 | With replacement | 20.73 | 19.19 | 29.36 | **16.04** |
+| 1M / 1M | With replacement | 67.74 | 68.69 | **58.22** | 73.05 |
+| 10M / 1,024 | With replacement | 133.32 | 139.35 | 100.34 | **94.96** |
 
-With 1,024 irregular signed int64 labels in a fixed order, a million probes
-on one million rows took **13.20 ms**, versus 27.59 ms for Polars and
-29.15 ms for pandas. The key values are random but the visits repeat.
-This distinction matters. See [strategy selection](../docs/API.md#packed-chronological-snapshots).
+These are median total milliseconds over five fresh builds. A shuffled
+round has exactly one visit per group, in any order. A final round can be
+partial. With replacement, each group is present once at the start, then
+later counts can differ. These histories used the extended page index.
+Polars won both sparse controls and pandas won the dense control. At 1M
+rows and 1,024 probes the control also regressed against 0.4.0, from
+19.19 to 20.73 ms. An unsuccessful check can add work before fallback.
+Use [the strategy rules](../docs/API.md#shuffled-rounds) to check your case.
 
-## Where it costs more
+## Reuse and memory
 
-A repeating order is only one form of time series. With 65,536 irregular
-signed IDs and a new visit order in every round, Windowjoin used eight-row
-pages. On 10M rows with 1,024 probes that reduced the first-call total from
-1,308.84 to 136.12 ms, but Polars won at 81.89 ms and pandas took 85.90 ms.
-On the dense 1M case, Windowjoin took 56.45 ms versus Polars at 53.43 ms.
-These comparisons include mapping every signed key.
+In the separate 10M shuffled reuse run, 0.5.0 retained 79.87 MiB versus
+92.83 MiB in 0.4.0. Peak sampled process memory was 585.9 MiB for Windowjoin
+and 582.4 MiB for pandas. The 0.5.0 median warm query took 0.0253 ms per
+1,024 probes. Totals through 1, 10 and 100 batches were 45.75, 46.00 and
+48.57 ms respectively, including setup once. These use a separate build
+and the warm protocol below.
 
-Skew can also make a difference. On 1M rows and 1M probes with 90% of visits
-in one irregular group, 0.4.0 took 19.79 ms versus 18.39 ms for 0.3.0.
-Verifying eligibility is real work. An order change late in a snapshot
-can cause several scans. Inspect `idx.strategy` and measure your distribution.
-Small differences between versions are subject to shared-runner variability.
+For the 1M dense shuffled case, construction in this run fell from 19.01
+to 8.42 ms. The single measured warm query fell from 46.25 to 19.17 ms.
+Retained storage fell from 15.58 to 9.63 MiB. These results depend on
+hardware, input order and the cost of materializing each API's result.
 
-## First-call totals
+## Measurement protocol
 
-Median milliseconds from five fresh snapshots per row, including input
-conversion and the first backward probe batch. Compare engines within a row.
+[First calls and ranges](FIRST.md) · [Warm queries and cumulative costs](RESULTS.md) · [Release comparison](CHANGES.md) · [Other match rules](MODES.md)
 
-| Group IDs | History / probes | Distribution | 0.4.0 | 0.3.0 | pandas | Polars |
-|---|---|---|---:|---:|---:|---:|
-| Irregular | 1M / 1,024 | Uniform | **1.35** | 4.96 | 8.33 | 9.55 |
-| Irregular | 1M / 1,024 | Skew | 3.70 | **3.39** | 9.70 | 12.95 |
-| Irregular | 1M / 1M | Uniform | **13.20** | 22.24 | 29.15 | 27.59 |
-| Irregular | 1M / 1M | Skew | 19.79 | **18.39** | 30.64 | 22.77 |
-| Irregular | 10M / 1,024 | Uniform | **12.08** | 38.85 | 46.42 | 68.05 |
-| Irregular | 10M / 1,024 | Skew | **36.53** | 37.89 | 45.27 | 150.05 |
-| 65,536 fixed | 1M / 1,024 | Uniform | **1.84** | 54.15 | 22.05 | 15.42 |
-| 65,536 fixed | 1M / 1M | Uniform | **12.05** | 265.36 | 57.68 | 50.81 |
-| 65,536 fixed | 10M / 1,024 | Uniform | **12.66** | 558.85 | 78.87 | 66.86 |
-| 65,536 shuffled | 1M / 1,024 | Uniform | 17.65 | 101.99 | 22.84 | **14.73** |
-| 65,536 shuffled | 1M / 1M | Uniform | 56.45 | 310.72 | 57.33 | **53.43** |
-| 65,536 shuffled | 10M / 1,024 | Uniform | 136.12 | 1,308.84 | 85.90 | **81.89** |
+The [main matrix](https://github.com/Bloodstride-Labs/windowjoin/actions/runs/52100077792)
+and [match-rule run](https://github.com/Bloodstride-Labs/windowjoin/actions/runs/52100083003)
+used [the same kernel and driver revision](https://github.com/Bloodstride-Labs/windowjoin/commit/2a03baff8cd4da4b75ce7de54d4a2b64e02ccbf3).
+Each primary job runs the libraries sequentially in separate processes
+on one Ubuntu 24.04 runner for a single size and distribution. Hardware
+varies between jobs. For each row, the released [0.4.0 Linux wheel](https://github.com/Bloodstride-Labs/windowjoin/releases/tag/v0.4.0)
+is verified by [SHA-256](../scripts/previous.sh) and run on that same host.
+The baseline record's revision identifies the current driver and the version
+identifies the binary. See the [archived 0.4.0 report](https://github.com/Bloodstride-Labs/windowjoin/tree/v0.4.0/benchmarks)
+for the earlier measurements on different runners.
 
-## What the benchmark measures
+### Data and independent checks
 
-The [main matrix](https://github.com/Bloodstride-Labs/windowjoin/actions/runs/52097262027)
-and [match-rule run](https://github.com/Bloodstride-Labs/windowjoin/actions/runs/52097267147)
-used [the same Blood revision](https://github.com/Bloodstride-Labs/windowjoin/commit/db3546de42bb8fb5d3855d421d894614612ef7f0).
-Each primary job used a separate Ubuntu 24.04 runner for one size and
-distribution. Libraries ran sequentially in independent processes on that
-runner. Hardware can vary across workloads. The old version is the released
-[0.3.0 Linux wheel](https://github.com/Bloodstride-Labs/windowjoin/releases/tag/v0.3.0)
-verified by [SHA-256](../scripts/previous.sh). The revision in its data
-identifies the current harness. The version identifies the binary.
+The history is globally time-ordered. Row i has tick 2i. Primary workloads use
+backward lookup with exact matches allowed, no tolerance and no input nulls.
+Queries use seed 31415 plus the batch number. Fresh trials reuse batch zero.
+Both sides are int64 NumPy arrays. Group labels are input data. No dense
+code or inverse permutation from the oracle is supplied to any library.
 
-### Data generation
-
-The history is globally time-ordered. Row i has tick 2i. The queries use
-the most recent event at or before the probe for its group. Both inputs
-start as int64 NumPy arrays. Primary cases have no duplicate history times
-or null keys. Batches use a seed of 31415 plus the batch number. Every
-fresh-build trial uses batch zero. No library receives dictionary codes
-in place of the reported signed keys.
-
-| Case | Groups | History generation | Expected path in 0.4.0 |
+| Case | Groups | Generation | 0.5.0 path |
 |---|---:|---|---|
-| Compact | 1,024 | Small integer codes | Schedule for uniform, pages for skew |
-| Wide | 1,024 | Code × 104729 − 1000001 | Schedule for uniform, pages for skew |
-| Irregular | 1,024 | Full-width random int64 labels | Schedule for uniform, pages for skew |
-| Many | 65,536 | Same spacing as wide, larger cycle | Schedule |
-| Shuffled | 65,536 | Full-width random int64 labels, independent visit order per round | Extended pages |
+| Shuffled visits | 65,536 | Irregular labels, a new permutation every round | rounds |
+| Random visits | 65,536 | Irregular labels, sampled with replacement after a complete round | extended |
+| Fixed high cardinality | 65,536 | Equally spaced signed IDs, same order each round | schedule |
+| Irregular int64 | 1,024 | Full-width random labels | schedule for uniform, pages for skew |
+| Wide signed | 1,024 | Code × 104729 − 1000001 | schedule for uniform, pages for skew |
+| Compact | 1,024 | Small integer codes | schedule for uniform, pages for skew |
 
-In the original uniform workloads, group codes cycle in the same order.
-**Irregular describes the labels, not visit order.** The skewed workloads
-assign nine of ten rows to group zero and cycle the remaining rows through
-the other 1,023 groups. Probe groups follow the same frequency distribution.
-The fixed-order oracle computes the last applicable visit mathematically
-from the cycle. Changing just the label representation does not change the
-correct position. The irregular and shuffled label sequences use seed 61073,
-include both int64 endpoints and zero, and are checked for uniqueness.
+- For shuffled visits, the original 0.4.0 workload is unchanged. Generate
+  distinct signed labels with seed 61073, including both int64 endpoints
+  and zero. Permute the visits independently in each round using seed 4109.
+  Truncate the last round at the requested history size. The reference uses
+  the inverse permutations to locate the current visit or the preceding one.
+  Probes select random history groups with the original frequency distribution.
+- For random visits, use the same set of group labels. Visit each group once
+  initially so every key appears. Subsequent draws are independent with
+  replacement. Repeats and gaps invalidate the shuffled layout. The reference
+  independently sorts composite integers of the form `group × (N + 1) + row`
+  and checks the group of every predecessor. This control has first-call
+  trials only.
+- In the other uniform histories, groups cycle in order. The skewed histories
+  put 90% of the rows in one group, cycling the remaining 10% through the
+  other 1,023 groups. The reference computes the last position from the
+  periodic group pattern. Changing only the labels preserves those results.
 
-The new shuffled control uses seed 4109 to permute all 65,536 groups afresh
-in each round, including a truncated last round. Its oracle uses an inverse
-permutation to locate a group's event in the current or preceding round.
-That map is for validation only. It is never passed to a library. The control
-changes both the labels and their order, so it does not isolate a single
-cause. Other real data can also have missing visits, unpredictable frequencies
-and more groups than the index can hold. See [layout requirements](../docs/API.md#packed-chronological-snapshots).
+### Cost boundaries
 
-### Timing and memory
+1. [First calls](first/) include 120 records, five fresh snapshots per
+   record. A separate preflight must match the full independent reference.
+   Each trial converts the history, builds the index if applicable, converts
+   the probe input and runs the first query exactly once. The timed output
+   is checked again after the clock stops. The median total need not equal
+   the sum of the phase medians. Source arrays and initialized connections
+   are reused. Process startup, imports, reference generation, validation
+   and garbage collection between trials are excluded.
+2. [Warm measurements](raw/) cover 84 primary and [24 prior-release](previous/)
+   records. Each distinct input is queried and checked before that same
+   query is timed, then checked again. This warms caches. Prefixes of 1,
+   10 and 100 are observed totals through each batch, including setup once,
+   all conversions and the timed queries. They are prefixes of one run.
+   The million-probe case has one warm sample. Crossover means the first
+   observed prefix from which 0.5.0 stays strictly faster through the end.
+3. Peak RSS samples the process tree roughly every 10 ms during setup,
+   validation and timing in the warm matrix. It includes input and oracle
+   arrays, including the visit permutations for the shuffled case. Short
+   spikes can be missed and shared pages counted twice. Compare peaks within
+   one workload. Retained index bytes are reported independently.
+4. [Additional match rules](MODES.md) use three validated warm batches per
+   cell, excluding conversion and setup. History ticks are 4i. Every fourth
+   probe shares the group at i and odd probes avoid nearest ties. SQL uses
+   reversed inequality for forward and CASE for tolerance at 400 ticks.
+   A single directional SQL ASOF cannot express two-sided nearest. The
+   separate preprocessing test shuffles the entire history, including times,
+   and checks original positions at stride 977. The NumPy time argsort
+   excludes gathering. See [1M](modes-1000000.json), [10M](modes-10000000.json)
+   and the [prior version](previous/).
 
-1. [First calls](FIRST.md) have [108 records](first/), each with five
-   fresh snapshots. A separate preflight must match the full oracle before
-   measuring. Each trial converts the history, builds any index, converts
-   probes and measures exactly one first call. It checks every resulting
-   position outside the timer. Phase medians need not sum to the median total.
-   Source arrays and connections are reused. This excludes Python startup,
-   imports, data generation, validation and garbage collection between trials.
-2. [Repeated batches](RESULTS.md) use [75 primary](raw/) and [21 baseline](previous/)
-   records. Each distinct batch is checked in full before its timed query,
-   then the timed output is checked again. This can warm caches. Prefixes of
-   1, 10 and 100 include setup once and the actual elapsed conversions and
-   queries. These are prefixes of one sequence. A million probes on 1M rows
-   has one warm sample. Crossover means the first prefix from which 0.4.0
-   stays strictly ahead through the end of the run. Shuffled histories
-   have first-call trials only.
-3. [Release comparisons](CHANGES.md) separate retained index memory from
-   process peak. Each reuse process samples RSS across the process tree at
-   roughly 10 ms intervals, including inputs, libraries, validation and
-   setup. Short spikes may be missed and shared pages can count twice.
-4. [Other match rules and preprocessing](MODES.md) cover three distinct
-   warm queries per rule with conversion and setup excluded. History ticks
-   are 4i. Every fourth probe uses the group at i. Odd probes avoid nearest
-   ties. SQL reverses its inequality for forward and uses CASE for tolerance
-   at 400 ticks. Single directional SQL ASOF has no two-sided nearest rule.
-   Separate shuffled-history and grouped builds sample original IDs at stride
-   977. This preprocessing test shuffles the entire history including times,
-   unlike the shuffled-visits control. The separate NumPy argsort excludes
-   gathering. See [1M](modes-1000000.json), [10M](modes-10000000.json)
-   and the [previous version](previous/).
+All internal key mapping, round validation, rejected attempts and fallback
+costs are timed. Packed construction fuses ordering checks and materialization,
+so its separate ordering column is zero. The column path reports ordering
+separately. Conversion includes frame creation and Arrow registration.
+DuckDB registers Arrow tables. Iceblood's registration writes temporary
+Parquet files. SQL uses ASOF LEFT JOIN and restores probe order with ORDER BY.
+Queries include output generation and miss conversion. DataFrame joins may
+materialize more columns than a position lookup. Starting from a database
+or lake may give very different results.
 
-All mapping, verification of repeated rounds, rejected allocations and
-fallback work are included in constructor cost. A packed build combines
-validation and storage, so its separate order column is zero. The column
-path measures ordering separately. Frame creation and Arrow registration
-count as conversion. DuckDB registers Arrow tables. Iceblood registration
-writes temporary Parquet files and includes that cost. SQL uses ASOF LEFT
-JOIN with ORDER BY for original probe order. Result production and miss
-conversion are included. A full DataFrame can materialize additional columns.
-The timing model can differ for data already available in a SQL engine.
+The runner uses Python 3.12, NumPy 2.5.5, PyArrow 27.0.0, pandas 3.1.2,
+Polars 2.2.0, DuckDB 2.0.1, Iceblood 0.2.2 and Blood 0.0.25. Polars and SQL
+engines use four threads. Windowjoin uses one thread per call. The original
+compact matrix measures all four competing engines. Other primary comparisons
+cover pandas, Polars and both Windowjoin releases. Raw times are nanoseconds.
 
-Released pandas 3.1.2, Polars 2.2.0, DuckDB 2.0.1 and Iceblood 0.2.2 were
-run with Python 3.12, NumPy 2.5.5, PyArrow 27.0.0 and Blood 0.0.25. Four
-threads were configured for Polars and the SQL engines. Windowjoin uses
-one thread per call. The original compact workload includes all four
-competitors. The other primary workloads compare pandas, Polars and the two
-Windowjoin versions. The raw samples use nanoseconds.
+## Reproduction
 
-## Reproduce
-
-Run **Measure** with quick mode off and **Match rules** at the same revision.
-Use the [artifact checklist](../docs/MAINTENANCE.md) and
-`python benchmarks/report.py` to regenerate all four reports and the site
-data. Quick mode runs a subset of the first-batch comparisons. The
-[workflow](../.github/workflows/measure.yml) gives the full set of commands.
-For one local case use Python 3.12, Blood and LLVM in a fresh checkout.
+Run **Measure** with quick mode disabled and **Match rules** at the same
+revision. Follow [artifact collection](../docs/MAINTENANCE.md) to rebuild
+the tables and website with `python benchmarks/report.py`. Quick mode runs
+a subset of first-call trials. The [workflow](../.github/workflows/measure.yml)
+defines the full grid. For local checks use Python 3.12, Blood and LLVM in
+a fresh checkout.
 
 ```sh
 python -m pip install -r benchmarks/requirements.txt
 python scripts/build.py
 export PYTHONPATH=. POLARS_MAX_THREADS=4
 export WJ_FIRST=results/first WJ_RESULTS=results/raw
-WJ_KEYS=irregular python benchmarks/first.py windowjoin 1000000 uniform 1000000 5
-WJ_KEYS=many python benchmarks/measure.py windowjoin 10000000 uniform 1024 100
-WJ_KEYS=shuffled python benchmarks/first.py polars 1000000 uniform 1000000 5
+WJ_KEYS=shuffled python benchmarks/first.py windowjoin 1000000 uniform 1000000 5
+WJ_KEYS=shuffled python benchmarks/measure.py windowjoin 10000000 uniform 1024 100
+WJ_KEYS=random python benchmarks/first.py polars 1000000 uniform 1000000 5
 ```
 
-The [0.3.0 report](https://github.com/Bloodstride-Labs/windowjoin/tree/v0.3.0/benchmarks)
-retains the previous release's measurements.
+Substitute `pandas` or `polars` for comparison on the same inputs.

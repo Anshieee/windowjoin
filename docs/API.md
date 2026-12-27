@@ -1,4 +1,4 @@
-# Windowjoin 0.4.0 API
+# Windowjoin 0.5.0 API
 
 ## Prepare a snapshot
 
@@ -121,13 +121,14 @@ and zero are valid keys. Inspect `index.strategy` to see which path succeeded.
 | Strategy | Eligible history | Lookup |
 |---|---|---|
 | `schedule` | Repeated, verified order of unique groups, with an optional partial final round | Original tick array plus one position per group within a round |
+| `rounds` | Every complete round visits the same 4,096 to L distinct groups exactly once, in any order | One packed word for each group in each round |
 | `pages` | Up to C = min(4,096, floor(N/128)) groups | 32 events per page |
 | `extended` | Up to L groups for N ≥ 65,536 after the standard allocation declines | 8 events per page |
 | `columns` | All other inputs, including `sorted=True` | Three stable ordered columns |
 
 For N ≥ 65,536, L is the largest power of two no greater than
 `min(65536, floor(N/8))`. It reaches 65,536 at 524,288 rows. Below
-65,536 rows there is no schedule or extended-page attempt.
+65,536 rows there is no schedule, shuffled-round or extended-page attempt.
 
 #### Verified schedules
 
@@ -137,7 +138,7 @@ candidate period P. Blood checks that P ≤ L, the first P keys are unique,
 every later key equals the key P rows earlier, and every time is at least
 the preceding time. Unequal time gaps, repeated ticks and partial last
 rounds are valid. One mismatch rejects this representation. The constructor
-then tries the page paths. No sampling or caller assertion enables the shortcut.
+then tries shuffled rounds and the page paths.
 
 A group first seen at position j occurs at j, j+P, j+2P and so on. A sparse
 probe binary-searches this subsequence. For dense probes, a single chronological
@@ -147,6 +148,47 @@ returns the remaining eligible probes to independent searches. Strict nearest
 and duplicate overrides can require extra searches. The snapshot stores
 the original int64 times, so the full timestamp range is supported here.
 
+#### Shuffled rounds
+
+The `rounds` strategy applies when stations can arrive in a new order on
+each pass. The first repeated label, or the group limit L, ends the candidate
+first round. Its size P must be between 4,096 and L. Every full block of P
+rows must contain exactly the same groups, one visit each. A final partial
+block may contain any subset, with no repeated group. Times can tie across
+rounds. The implementation checks every key and the chronological order of
+every tick before accepting the index. It does not need a round column or
+a caller-specified P.
+
+Blood assigns dense IDs using a bounded directory. Within each bucket it
+selects a bit field that distinguishes all the recorded labels. Counting the
+occupied bits below the selected bit gives a candidate position. The full
+signed label at that position must match before it can be used. This check
+also handles labels absent from the history. If a bucket cannot be resolved
+within the bounded search, a group is repeated or omitted, or a new key
+appears, construction falls back to the page or column paths.
+
+Each cell stores a time offset and the original zero-based position within
+that round. The lower 16 bits hold the position. Adding one to the packed
+word reserves zero for an absent visit in the partial suffix. The supported
+span is at most 2⁴⁷−2 ticks. Wider spans decline this representation without
+rounding. A failed attempt can add work to construction.
+
+For R = ceil(N/P) rounds, an ordered backward query with exact matches,
+unlimited tolerance and the last-duplicate rule advances through round
+starts when B ≥ R. It checks the current round and, when needed, its
+immediate predecessor. Complete earlier rounds are guaranteed to have
+a visit for every indexed group. The cost is O(B + R) with constant
+per-call kernel scratch. A descending probe switches the remaining rows
+to independent searches. Other queries use binary search down the group's
+column of visits, O(B log(R+1)). Empty cells in a partial tail are excluded.
+Explicit duplicate policies search across equal ticks, including ties that
+cross round boundaries. Query chunks are independent.
+
+The retained directory, labels, round starts and matrix occupy
+`4 + L/2 + P + R + R × P` words inside the standard reservation. Directory
+construction uses two temporary arrays totaling 12L bytes. The builder
+rejects a shape that cannot fit. No extra matrix is allocated on query.
+
 #### Page indexes
 
 Each group owns a sequence of pages. Eight-row pages reduce unused space
@@ -154,7 +196,7 @@ when many groups have short histories. Each word in a page combines an
 original position and a time offset. With `b = ceil(log2(N))`, the span
 from first to last time must fit in `63 − b` bits. At 10M rows that is
 549,755,813,887 ticks, about 550 seconds at nanosecond resolution. A wider
-span selects the column path if the schedule did not qualify. No rounding
+span selects the column path if neither round-based strategy qualified. No rounding
 occurs.
 
 Groups with small codes use direct addressing. For other keys, the builder
@@ -169,7 +211,7 @@ Independent page probes binary-search only their group. Dense unmasked
 queries walk one cursor per group, up to 512 KiB of private scratch on
 the extended path. The output buffer doubles as temporary storage for
 resolved keys. A time reversal switches the remaining probes to binary search.
-On either packed representation a sweep can start when B ≥ floor(N/8) and
+On the page and fixed-schedule paths a sweep can start when B ≥ floor(N/8) and
 the last probe tick is no earlier than the first. The ordinary ordered backward
 case costs O(N + B + L) with extended pages and O(N + B) with a schedule.
 A narrow probe range near the end of a history can pay for earlier rows.
@@ -237,8 +279,8 @@ them to `wj_pack`. Status 2 means the buffer is ready to pass unchanged to
 `wj_probe`. Status 1 means discard it. Optionally retry `wj_pack` with
 `wj_extended_size(N)` words if nonzero, then use the column path on status 1.
 After a successful pack, `wj_strategy` returns 1 for standard pages, 2 for
-extended pages or 3 for a verified schedule. A
-negative status or trap is an error. Only use a buffer from a successful
+extended pages, 3 for a verified fixed schedule or 4 for shuffled rounds.
+A negative status or trap is an error. Only use a buffer from a successful
 pack call in the same library version. `wj_probe` returns 1 on success.
 
 For the column path prepare with `order` (`wj_order`) using group and ID buffers of length N.
