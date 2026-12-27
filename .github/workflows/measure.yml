@@ -49,7 +49,7 @@ jobs:
           done
           labels="wide irregular"
           if [ "$SHAPE" = uniform ]; then
-            labels="$labels many shuffled"
+            labels="$labels many shuffled random"
           fi
           for keys in $labels; do
             export WJ_KEYS="$keys"
@@ -69,7 +69,7 @@ jobs:
             if [ "$b" = 1000000 ]; then count=1; fi
             WJ_RESULTS=results/previous PYTHONPATH="$RUNNER_TEMP/previous" python benchmarks/measure.py windowjoin "$N" "$SHAPE" "$b" "$count"
             labels="wide irregular"
-            if [ "$SHAPE" = uniform ]; then labels="$labels many"; fi
+            if [ "$SHAPE" = uniform ]; then labels="$labels many shuffled"; fi
             for keys in $labels; do
               WJ_KEYS="$keys" WJ_RESULTS=results/previous PYTHONPATH="$RUNNER_TEMP/previous" python benchmarks/measure.py windowjoin "$N" "$SHAPE" "$b" "$count"
               for engine in windowjoin pandas polars; do
