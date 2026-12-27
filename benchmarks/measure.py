@@ -187,7 +187,8 @@ def main():
                 validated_rows=K * B, python=platform.python_version(), cpu=cpu,
                 platform=platform.platform(), numpy=np.__version__, logical_cpus=os.cpu_count(),
                 run=os.getenv("GITHUB_RUN_ID"), revision=os.getenv("GITHUB_SHA"))
-    meta.update(keys=KEYS, layout=h.layout if build else None, retained_bytes=h.nbytes if build else None)
+    meta.update(keys=KEYS, layout=h.layout if build else None, retained_bytes=h.nbytes if build else None,
+                strategy=getattr(h, "strategy", h.layout) if build else None)
     prefix = "" if KEYS == "compact" else KEYS + "-"
     path = Path(os.getenv("WJ_RESULTS", "benchmarks/raw")) / f"{prefix}{ENGINE}-{N}-{SHAPE}-{B}.json"
     path.parent.mkdir(parents=True, exist_ok=True)

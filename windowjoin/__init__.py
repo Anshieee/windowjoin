@@ -20,6 +20,10 @@ _lib.wj_query.argtypes = _slice * 6 + [C.c_uint32] * 3 + [C.c_uint64] + _slice
 _lib.wj_query.restype = C.c_int32
 _lib.wj_packed_size.argtypes = [C.c_uint64]
 _lib.wj_packed_size.restype = C.c_uint64
+_lib.wj_extended_size.argtypes = [C.c_uint64]
+_lib.wj_extended_size.restype = C.c_uint64
+_lib.wj_strategy.argtypes = _slice
+_lib.wj_strategy.restype = C.c_int32
 _lib.wj_pack.argtypes = _slice * 3
 _lib.wj_pack.restype = C.c_int32
 _lib.wj_probe.argtypes = _slice * 4 + [C.c_uint32] * 3 + [C.c_uint64] + _slice
@@ -105,8 +109,9 @@ class Index:
         self._size = g.size
         verify = _boolean(sorted)
         if not verify and not mask.size:
-            words = _lib.wj_packed_size(g.size)
-            if words:
+            for words in (_lib.wj_packed_size(g.size), _lib.wj_extended_size(g.size)):
+                if not words:
+                    break
                 # Keep unused page slots deterministic if the object is serialized.
                 data = np.zeros(words, dtype=np.int64)
                 if _check(_lib.wj_pack(*_buffers(g, t, data))) == 2:
@@ -134,6 +139,14 @@ class Index:
     def layout(self):
         """Storage layout selected at construction, 'packed' or 'columns'."""
         return "packed" if len(self._data) == 1 else "columns"
+
+    @property
+    def strategy(self):
+        """Native storage path used for this snapshot."""
+        if self.layout == "columns":
+            return "columns"
+        kind = _check(_lib.wj_strategy(*_buffers(*self._data)))
+        return ("pages", "extended", "schedule")[kind - 1]
 
     @property
     def unit(self):

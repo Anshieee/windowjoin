@@ -96,10 +96,24 @@ priv fn time_bound(times: [i64], time: i64, upper: bool) -> u64 {
     lo
 }
 
-priv fn round_pick(times: [i64], period: u64, offset: u64, pos: u64, time: i64,
+// Sparse probes search just one group's strided subsequence. The returned
+// boundary can be in the missing suffix of the final partial round.
+priv fn group_bound(times: [i64], period: u64, offset: u64, time: i64, upper: bool) -> u64 {
+    let lo: u64 = 0
+    let hi = (times.len - 1 - offset) / period + 1
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2
+        let value = times[mid * period + offset]
+        if value < time || (upper && value == time) { lo = mid + 1 }
+        else { hi = mid }
+    }
+    lo * period + offset
+}
+
+priv fn round_pick(times: [i64], period: u64, offset: u64, aligned: u64, time: i64,
                    direction: u32, exact: bool, duplicates: u32, tolerance: u64) -> i64 {
     let n = times.len
-    let right = align_group(pos, offset, period)
+    let right = aligned
     let chosen = n
     let limit = tolerance
     if direction != 1 && right >= period {
@@ -138,29 +152,34 @@ priv fn scheduled_probe(data: [i64], g: [i64], t: [i64], valid: [u8], direction:
     let times = data[3..(3 + n)]
     let upper = if direction == 1 { exact == 0 } else { exact == 1 }
     let scan = g.len >= n / 8 && t[0] <= t[t.len - 1]
+    let resolve = scan && mode > 0
+    if resolve {
+        // Let independent dictionary loads run ahead of the time sweep.
+        for i in 0..g.len { out[i] = phase(data, g[i], mode) }
+    }
     let last = std.i64.MIN
     let pos: u64 = 0
     for i in 0..g.len {
-        let id = phase(data, g[i], mode)
+        let id = if resolve { out[i] } else { phase(data, g[i], mode) }
         if id < 0 || id >= data[1] || (valid.len != 0 && valid[i] == 0) {
             out[i] = -1
         } else {
             let time = t[i]
             if time < last { scan = false }
             last = time
-            if scan {
+            let offset = id.to_u64()
+            let next = if scan {
                 while pos < n && (times[pos] < time || (upper && times[pos] == time)) {
                     pos += 1
                 }
+                align_group(pos, offset, period)
             } else {
-                pos = time_bound(times, time, upper)
+                group_bound(times, period, offset, time, upper)
             }
-            let offset = id.to_u64()
             if direction == 0 && duplicates != 1 && tolerance == std.u64.MAX {
-                let next = align_group(pos, offset, period)
                 out[i] = if next >= period { (next - period).to_i64() } else { -1 }
             } else {
-                out[i] = round_pick(times, period, offset, pos, time, direction,
+                out[i] = round_pick(times, period, offset, next, time, direction,
                                     exact == 1, duplicates, tolerance)
             }
         }

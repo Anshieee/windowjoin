@@ -17,14 +17,16 @@ def main():
 
     layout = None
     retained = None
+    strategy = None
 
     def measure_once():
-        nonlocal layout, retained
+        nonlocal layout, retained, strategy
         h, rc = m.timed(convert, right)
         creation = 0
         if build:
             h, creation = m.timed(build, h)
             layout, retained = h.layout, h.nbytes
+            strategy = getattr(h, "strategy", layout)
         q, lc = m.timed(convert, x)
         got, elapsed = m.timed(run, h, q)
         np.testing.assert_array_equal(got, expected)
@@ -46,7 +48,7 @@ def main():
                     seed=m.SEED, run=os.getenv("GITHUB_RUN_ID"), revision=os.getenv("GITHUB_SHA"),
                     sample_columns=["right_conversion_ns", "constructor_ns", "probe_conversion_ns",
                                     "first_query_ns"], samples=samples)
-    metadata.update(keys=m.KEYS, groups=m.CARDINALITY, layout=layout, retained_bytes=retained,
+    metadata.update(keys=m.KEYS, groups=m.CARDINALITY, layout=layout, strategy=strategy, retained_bytes=retained,
                     python=m.platform.python_version(), platform=m.platform.platform(),
                     logical_cpus=os.cpu_count(), numpy=np.__version__)
     prefix = "" if m.KEYS == "compact" else m.KEYS + "-"

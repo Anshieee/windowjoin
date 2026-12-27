@@ -49,8 +49,7 @@ jobs:
           done
           labels="wide irregular"
           if [ "$SHAPE" = uniform ]; then
-            labels="$labels many"
-            if [ "$QUICK" != true ]; then labels="$labels shuffled"; fi
+            labels="$labels many shuffled"
           fi
           for keys in $labels; do
             export WJ_KEYS="$keys"
