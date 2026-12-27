@@ -69,7 +69,7 @@ test "signed dictionary checks equality and bounds collision chains" {
     let found: u64 = 0
     let missing: i64 = 0
     for i in 1000000..1100000u64 {
-        let key = i.to_i64()
+        let key = i.to_i64() << 8
         if bucket(key, mask) == mask {
             if found == 64 {
                 missing = key
@@ -94,4 +94,28 @@ test "signed dictionary checks equality and bounds collision chains" {
     assert !idx.ids.is_empty()
     assert search(idx, q, ticks[0..3], empty, 0, true, 0, 0, mut out)
     assert out[0] == 16382 && out[1] == 63 && out[2] == 16383
+}
+
+test "projected labels verify full keys before and after a late collision" {
+    let n = 8193u64
+    let g = Vec.filled<i64>(n, 0)
+    let t = Vec.filled<i64>(n, 0)
+    for i in 0..n {
+        g[i] = (i % 10).to_i64() - 32
+        t[i] = i.to_i64()
+    }
+    let data = Vec.filled<i64>(packed_size(n), 0)
+    let empty: Vec<u8> = []
+    let q: Vec<i64> = [-32, 32, 0, -23, -31]
+    let times = Vec.filled<i64>(5, 8192)
+    let out = Vec.filled<i64>(5, 0)
+    assert pack(g, t, mut data) == 2
+    assert data[4 + capacity(n)] < 0
+    assert probe(data, q, times, empty, 0, 1, 0, std.u64.MAX, mut out) == 1
+    assert out[0] == 8190 && out[1] == -1 && out[2] == -1 && out[3] == 8189 && out[4] == 8191
+    g[n - 1] = 32
+    assert pack(g, t, mut data) == 2
+    assert data[4 + capacity(n)] > 0
+    assert probe(data, q, times, empty, 0, 1, 0, std.u64.MAX, mut out) == 1
+    assert out[0] == 8190 && out[1] == 8192 && out[2] == -1 && out[3] == 8189 && out[4] == 8191
 }

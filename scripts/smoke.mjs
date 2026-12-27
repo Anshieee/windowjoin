@@ -24,4 +24,12 @@ for (let i = 0; i < n; i++) {
 assert.equal(e.wj_pack(g, n, t, n, data, words), 2)
 assert.equal(e.wj_probe(data, words, g, n, t, n, 0, 0, 0, 1, 0, 0n, out, n), 1)
 assert.ok(column(out).every((value,i) => value === BigInt(i)))
+// Reuse the same arena with negative, colliding and full-width group keys.
+const labels = [0n, -1n, -(1n << 63n), (1n << 63n) - 1n, 493934530091n]
+const signed = column(g)
+for (let i = 0; i < n; i++) signed[i] = labels[i % labels.length]
+assert.equal(e.wj_pack(g, n, t, n, data, words), 2)
+column(g)[1] = 1n
+assert.equal(e.wj_probe(data, words, g, n, t, n, 0, 0, 0, 1, 0, 0n, out, n), 1)
+assert.ok(column(out).every((value,i) => value === (i===1 ? -1n : BigInt(i))))
 console.log("Browser kernel passed", process.argv[2])

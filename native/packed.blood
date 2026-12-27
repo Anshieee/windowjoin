@@ -41,9 +41,24 @@ priv fn locate(data: [i64], key: i64, mask: u64) -> u64 {
     data.len
 }
 
+// The largest power of two no greater than the number of group cursors.
+priv fn projection_size(cap: u64) -> u64 {
+    let size = slots(cap) >> 1
+    if size > cap { size >> 1 } else { size }
+}
+
+// A negative mode records the size of a collision-free low-bit projection.
+// An unused slot has an empty page range, including when its tag equals zero.
 @inline(always)
-priv fn group_id(data: [i64], key: i64, mask: u64) -> i64 {
-    if mask == 0 { return key }
+priv fn group_id(data: [i64], key: i64, mode: i64) -> i64 {
+    if mode == 0 { return key }
+    if mode < 0 {
+        let size = -mode
+        let id = key & (size - 1)
+        if data[data.len - size.to_u64() + id.to_u64()] == key { return id }
+        return -1
+    }
+    let mask = mode.to_u64()
     let first = data.len - 2 * (mask + 1) + (bucket(key, mask) << 1)
     if data[first] == key { return data[first + 1] - 1 }
     if data[first + 1] == 0 { return -1 }
@@ -82,23 +97,31 @@ pub fn pack(g: [i64], t: [i64], mut data: [i64]) -> i32 {
     if span < 0 || span > (std.i64.MAX >> bits) { return 1 }
     let cap = capacity(n)
     if g[0] >= 0 && g[0] < cap.to_i64() {
-        let status = populate(g, t, bits, cap, false, mut data)
+        let status = populate(g, t, bits, cap, 0, mut data)
         if status != 3 { return status }
     }
-    // A wide key can appear after a compact prefix. Rebuild once in
-    // dictionary mode, assigning every distinct key in first-seen order.
-    populate(g, t, bits, cap, true, mut data)
+    // Many ID spaces (for instance offset sequences) already provide a
+    // perfect low-bit projection. Verify every row. On a collision restart
+    // with the bounded dictionary, assigning IDs in first-seen order.
+    let projected = populate(g, t, bits, cap, 1, mut data)
+    if projected != 3 { return projected }
+    populate(g, t, bits, cap, 2, mut data)
 }
 
 @inline(always)
-priv fn populate(g: [i64], t: [i64], bits: i64, cap: u64, mapped: bool, mut data: [i64]) -> i32 {
+priv fn populate(g: [i64], t: [i64], bits: i64, cap: u64, variant: u32, mut data: [i64]) -> i32 {
     let n = g.len
     let base = t[0]
     let blocks = (n + 31) / 32 + cap
     let start = align_page(5 + cap + blocks)
-    let mask = if mapped { slots(cap) - 1 } else { 0u64 }
-    data[4 + cap] = mask.to_i64()
-    if mapped {
+    let projected = projection_size(cap)
+    let mask = slots(cap) - 1
+    data[4 + cap] = if variant == 1 { -projected.to_i64() }
+                    else if variant == 2 { mask.to_i64() } else { 0 }
+    if variant == 1 {
+        for j in (data.len - projected)..data.len { data[j] = 0 }
+    }
+    if variant == 2 {
         for j in (data.len - 2 * (mask + 1))..data.len { data[j] = 0 }
     }
     let count: i64 = 0
@@ -118,7 +141,7 @@ priv fn populate(g: [i64], t: [i64], bits: i64, cap: u64, mapped: bool, mut data
         let time = t[i]
         if time < last || time > t[n - 1] { return 1 }
         last = time
-        if mapped {
+        if variant == 2 {
             // Repeated labels need no table access. The original key is
             // compared in full even on this fast path.
             if i != 0 && code == g[i - 1] {
@@ -137,9 +160,16 @@ priv fn populate(g: [i64], t: [i64], bits: i64, cap: u64, mapped: bool, mut data
                 code = tag - 1
                 last_code = code
             }
+        } else if variant == 1 {
+            code = code & (projected.to_i64() - 1)
         } else if code < 0 || code >= cap.to_i64() { return 3 }
         let k = code.to_u64()
         let p = cursor[k]
+        if variant == 1 {
+            let addr = data.len - projected + k
+            if p == 0 { data[addr] = g[i] }
+            else if data[addr] != g[i] { return 3 }
+        }
         if (p & 31) == 0 {
             p = start + used * 32
             owner[used] = k
@@ -224,7 +254,7 @@ priv fn choose(data: [i64], table: u64, start: u64, stop: u64, time: i64, pos: u
 priv fn sweep(data: [i64], cap: u64, g: [i64], t: [i64], direction: u32, exact: bool,
               duplicates: u32, tolerance: u64, mut out: [i64]) -> u64 {
     let table = 5 + cap
-    let key_mask = data[4 + cap].to_u64()
+    let mode = data[4 + cap]
     let base = data[1]
     let bits = data[2]
     let mask = (1i64 << bits) - 1
@@ -233,15 +263,15 @@ priv fn sweep(data: [i64], cap: u64, g: [i64], t: [i64], direction: u32, exact: 
     for k in 0..cap { cursor[k] = align_page(data[3 + k].to_u64()) }
     // Resolve independent dictionary lookups ahead of the cursor-dependent
     // walk. The caller's output doubles as scratch, including for chunks.
-    if key_mask != 0 {
-        for i in 0..g.len { out[i] = group_id(data, g[i], key_mask) }
+    if mode != 0 {
+        for i in 0..g.len { out[i] = group_id(data, g[i], mode) }
     }
     let last = std.i64.MIN
     for i in 0..g.len {
         let time = t[i]
         if time < last { return i }
         last = time
-        let code = if key_mask == 0 { g[i] } else { out[i] }
+        let code = if mode == 0 { g[i] } else { out[i] }
         if code < 0 || code >= cap.to_i64() {
             out[i] = -1
         } else {
@@ -274,15 +304,17 @@ pub fn probe(data: [i64], g: [i64], t: [i64], valid: [u8], direction: u32,
     let n = data[0].to_u64()
     let cap = capacity(n)
     let table = 5 + cap
-    let key_mask = data[4 + cap].to_u64()
-    if key_mask != 0 && key_mask + 1 != slots(cap) { return -1 }
+    let mode = data[4 + cap]
+    if mode != 0 && mode != -projection_size(cap).to_i64() && mode != slots(cap).to_i64() - 1 {
+        return -1
+    }
     let upper = if direction == 1 { exact == 0 } else { exact == 1 }
     let first: u64 = 0
     if g.len >= n / 8 && valid.len == 0 && t[0] <= t[t.len - 1] {
         first = sweep(data, cap, g, t, direction, exact == 1, duplicates, tolerance, mut out)
     }
     for i in first..g.len {
-        let code = group_id(data, g[i], key_mask)
+        let code = group_id(data, g[i], mode)
         if code < 0 || code >= cap.to_i64() || (valid.len != 0 && valid[i] == 0) {
             out[i] = -1
         } else {
