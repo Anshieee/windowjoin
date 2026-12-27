@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.6.0
+
+- Introduce the Blood `stream` index for random visits with replacement.
+  It preserves signed keys and original row IDs, including through long
+  gaps and partial blocks. Hot groups can select the earlier fallback.
+- Add `build_parallel` and `pack_parallel` to the native package. Python
+  and the C ABI use up to four Blood tasks to build independent blocks.
+  Reads remain single-threaded per call.
+- Expose strategy code 5 and `Index.strategy == "stream"`. Rebuild packed
+  buffers and ask the current library for allocation sizes when upgrading.
+- Add repeated random-visit timings, independent draws from row zero and
+  a live 524,288-event WebAssembly example with repeats and missing visits.
+
 ## 0.5.0
 
 - Add the Blood `rounds` strategy for 4,096 to 65,536 irregular signed

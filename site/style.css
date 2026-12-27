@@ -44,6 +44,8 @@ h2{font-size:clamp(42px,5vw,76px);margin:22px 0}
 .panel>p{margin:20px 0 36px}
 .studio{display:grid;grid-template-columns:28% 1fr;background:#141114;border:1px solid #3a3034;border-radius:16px}
 .demo-switch{display:inline-flex;max-width:100%;padding:4px;margin-bottom:18px;gap:4px;border-radius:11px;border:1px solid var(--line);background:#141114}
+.demo-switch button:hover{color:white;background:#372329}
+@media(max-width:520px){.demo-switch{display:grid;grid-template-columns:.85fr 1fr 1.3fr}.demo-switch button{min-width:0}}
 .demo-switch button{border:0;border-radius:7px;background:none;color:var(--sub);padding:11px 16px;font:600 14px Arial}
 .demo-switch [aria-pressed=true]{background:#c71f30;color:white}
 #dataset{margin:0 0 18px;color:#e6c3c5;font:13px/1.6 var(--mono);overflow-wrap:anywhere}
@@ -135,6 +137,11 @@ footer{padding:40px 0;font-size:15px}
   .choices{display:grid;grid-template-columns:1fr 1fr;gap:14px}
   .choices label,.controls label{min-width:0}
   .choices label:last-child{grid-column:1 / -1}
+  @media(max-width:390px){
+    .choices label:nth-child(2){grid-column:1 / -1;order:-1}
+    .choices label:last-child{grid-column:auto}
+    .choices #batches,.choices #shape{font-size:13px;padding-inline:3px}
+  }
   select{padding:11px 6px;font-size:14px}
   pre{padding:18px;font-size:14px}
   footer{flex-wrap:wrap;gap:25px}

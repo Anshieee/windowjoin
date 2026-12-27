@@ -190,3 +190,35 @@ test "rotated rounds, reverse probes, partial rounds and invalid visits" {
     assert search(other, groups, times, valid, 0, true, 0, 0, mut out)
     assert out[n - 1] == (n - 1).to_i64()
 }
+
+test "stream heads span empty blocks and report the last row of ties" {
+    let n = 524301u64
+    let w = 65536u64
+    let g = Vec.filled<i64>(n, 0)
+    let t = Vec.filled<i64>(n, 0)
+    for i in 0..n {
+        let code = i % w
+        if i >= w && code == 0 { code = 1 }
+        g[i] = code.to_i64() - 1000000
+        t[i] = (i / w).to_i64()
+    }
+    g[n - 1] = g[0]
+    let valid: Vec<u8> = []
+    let idx = build(g, t, valid, false)?
+    assert idx.keys[0] == -1
+    let q: Vec<i64> = [g[0], g[0], g[1], 17]
+    let times: Vec<i64> = [4, 8, 1, 8]
+    let out = Vec.filled<i64>(4, 0)
+    assert search(idx, q, times, valid, 2, true, 0, std.u64.MAX, mut out)
+    assert out[0] == 0 && out[1] == 524300 && out[2] == 65537 && out[3] == -1
+    assert search(idx, q, times, valid, 1, true, 0, std.u64.MAX, mut out)
+    assert out[0] == 524300 && out[2] == 65536
+    assert search(idx, q, times, valid, 0, false, 0, 7, mut out)
+    assert out[0] == 0 && out[1] == -1
+    let all = Vec.filled<i64>(n, -1)
+    assert search(idx, g, t, valid, 0, true, 0, std.u64.MAX, mut all)
+    assert all[65536] == 65537 && all[n - 1] == 524300
+    let parallel = provide { std.tasks.PoolTasks } { build_parallel(g, t, valid, false)? }
+    assert parallel.keys.len() == idx.keys.len()
+    for j in 0..idx.keys.len() { assert parallel.keys[j] == idx.keys[j] }
+}

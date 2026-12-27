@@ -17,7 +17,7 @@ symbol or the closest sensor reading for a station. Keep the payload separate
 and gather only what you need. For SQL joins, [Iceblood](https://github.com/nicosuave/iceblood)
 already supports ASOF. See [prior work](docs/PRIOR_ART.md).
 
-## Install 0.5.0
+## Install 0.6.0
 
 Use **64-bit Python 3.10+ and an x86-64-v3 CPU**. The release includes Windows
 x64 and Linux x64 wheels tested on Windows Server 2022 and Ubuntu 24.04.
@@ -26,10 +26,10 @@ Choose the matching command. Packages are distributed via GitHub Releases.
 
 ```sh
 # Windows
-python -m pip install https://github.com/Bloodstride-Labs/windowjoin/releases/download/v0.5.0/windowjoin-0.5.0-py3-none-win_amd64.whl
+python -m pip install https://github.com/Bloodstride-Labs/windowjoin/releases/download/v0.6.0/windowjoin-0.6.0-py3-none-win_amd64.whl
 
 # Linux
-python -m pip install https://github.com/Bloodstride-Labs/windowjoin/releases/download/v0.5.0/windowjoin-0.5.0-py3-none-linux_x86_64.whl
+python -m pip install https://github.com/Bloodstride-Labs/windowjoin/releases/download/v0.6.0/windowjoin-0.6.0-py3-none-linux_x86_64.whl
 ```
 
 NumPy is a dependency. For Arrow use `python -m pip install "pyarrow>=16"`.
@@ -61,56 +61,59 @@ for offset, rows in idx.chunks([7, 3, 7], [15, 9, 41], size=2):
 - An index retains at most 24 bytes per input row in column storage. Share it
   across readers. Size query chunks to bound conversion and output memory.
 
-## Shuffled visits in 0.5.0
+## Random visits with replacement in 0.6.0
 
-A network of stations can report once per sweep without arriving in a fixed
-order. Blood now verifies that every complete round contains exactly one
-visit per group. It stores a time and original position for each visit.
-The last round can be partial. A missing or repeated group in a complete
-round selects a fallback automatically.
+Sensors can report several times, skip a time window or appear late in a
+history. The new `stream` index stores ordered visits with links to earlier
+rows of the same group. Per-group checkpoints carry the latest position across
+blocks with missing visits. Every lookup uses the original signed int64 key.
 
 ```python
 import numpy as np
 from windowjoin import Index
 
 rng = np.random.default_rng(61073)
-labels = rng.integers(-(2**63), 2**63, size=65_536, dtype=np.int64)
+labels = rng.integers(-(2**63), 2**63, 65_536, dtype=np.int64)
 labels[:3] = [-(2**63), 2**63 - 1, 0]
-visits = np.random.default_rng(4109).permuted(np.broadcast_to(labels, (8, 65536)), axis=1)
-station = visits.ravel()
+choices = np.random.default_rng(4109).integers(0, len(labels), 1_000_000)
+station = labels[choices]
 idx = Index(station, np.arange(station.size))
-assert idx.strategy == "rounds"
+assert idx.strategy == "stream"
 assert idx.query([station[123456]], [123456]).tolist() == [123456]
 ```
 
-For 65,536 groups this strategy needs at least 524,288 chronological
-rows. The shuffled path supports a timestamp span up to 2⁴⁷−2 ticks.
-All existing query options remain available. Rebuild packed buffers when
-upgrading native callers. Inspect `idx.strategy` and `idx.nbytes` to check
-your snapshot. See [storage limits](docs/API.md#shuffled-rounds) or
-[try 524,288 events locally in the browser](https://windowjoin.vercel.app/#lookup).
+The stream path requires a globally time-ordered unmasked snapshot of at
+least 524,288 rows with 32,768 through 65,536 groups. Each block of 65,536
+events can span up to 2³¹−1 ticks and contain up to 64 visits to any one
+group. The builder validates these limits. Hot groups or large time spans
+may use another path. Inspect `idx.strategy` and `idx.nbytes` on your data.
+See [eligibility and memory bounds](docs/API.md#random-visits-with-replacement)
+or [try 524,288 events in the browser](https://windowjoin.vercel.app/#lookup).
 
 ## First call, including setup
 
-Median milliseconds over five fresh snapshots per cell. Each comparison ran
-on a single host, including input conversion, construction and the first
-backward query. Both cases use 65,536 irregular signed int64 labels.
-Shuffled rounds visit each station once. The control samples stations
-with replacement after the first round, so visit counts can vary.
+Median milliseconds over five fresh snapshots, with the released 0.5.0
+wheel rerun on the same host as 0.6.0 for each row. Times include conversion,
+construction and the first backward query. **Initial sweep** preserves the
+original 0.5.0 benchmark. It visits every group once, then draws with
+replacement. **Random from start** draws with replacement from row zero.
+Both use 65,536 irregular signed IDs. Windowjoin 0.6.0 can run up to four
+Blood build tasks. Each query runs on one thread.
 
-| History / probes | Visit pattern | 0.5.0 | 0.4.0 | pandas | Polars |
-|---|---|---:|---:|---:|---:|
-| 1M / 1,024 | Shuffled | **8.35** | 18.36 | 27.48 | 14.92 |
-| 1M / 1M | Shuffled | **27.66** | 65.45 | 78.58 | 69.66 |
-| 10M / 1,024 | Shuffled | **44.28** | 124.63 | 80.46 | 88.52 |
-| 1M / 1,024 | With replacement | 20.73 | 19.19 | 29.36 | **16.04** |
-| 1M / 1M | With replacement | 67.74 | 68.69 | **58.22** | 73.05 |
-| 10M / 1,024 | With replacement | 133.32 | 139.35 | 100.34 | **94.96** |
+| Visit pattern | History / probes | Distribution | 0.6.0 | 0.5.0 | pandas | Polars |
+|---|---|---|---:|---:|---:|---:|
+| Initial sweep | 1M / 1,024 | Uniform | **11.62** | 23.45 | 28.47 | 16.57 |
+| Initial sweep | 1M / 1M | Uniform | **25.32** | 68.72 | 68.33 | 61.26 |
+| Initial sweep | 10M / 1,024 | Uniform | **52.66** | 198.09 | 105.95 | 106.38 |
+| Random from start | 1M / 1,024 | Uniform | **13.08** | 21.02 | 25.02 | 16.49 |
+| Random from start | 1M / 1M | Uniform | **28.25** | 65.24 | 71.11 | 61.66 |
+| Random from start | 10M / 1,024 | Uniform | **54.78** | 191.33 | 109.44 | 121.36 |
 
-The 10M shuffled case was 2.81× faster than 0.4.0 on this runner.
-With unequal counts the extended page layout took over. Polars won
-both sparse controls and pandas won the dense one. Measure your own visit
-pattern before choosing an implementation.
+**Tradeoffs.** At 10M rows the initial-sweep index retained 115.30 MiB,
+up from 92.83 MiB. Median warm latency for 1,024 probes was 0.135 ms,
+up from 0.127 ms. A million dense warm probes on 1M rows fell from 49.07
+to 15.89 ms. These are separate measurements from the first-call trials.
+Use the same hardware and visit distribution when comparing results.
 
 [First-call ranges](benchmarks/FIRST.md) · [Release comparison](benchmarks/CHANGES.md) ·
 [1, 10 and 100 batches](benchmarks/RESULTS.md) · [Other match rules](benchmarks/MODES.md) ·

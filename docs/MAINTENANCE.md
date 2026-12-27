@@ -13,7 +13,7 @@
   the header and WebAssembly binary, and inspect ABI diffs and trap semantics.
   Recheck supported CPU features and wheel tags on clean machines. Keep the
   compiler release fixed when comparing algorithm revisions.
-- Maintain the latest 0.5.x line. Use a patch for compatible fixes. For a
+- Maintain the latest 0.6.x line. Use a patch for compatible fixes. For a
   changed tie rule, missing-value contract, ABI or required CPU, document
   migration and advance the minor version before 1.0.
 
@@ -27,7 +27,7 @@ A semantic mismatch invalidates the timing. Inspect the first failing batch,
 including its seed, and add a regression before rerunning. Download all
 artifacts into a clean staging directory. For each Measure artifact, merge
 its raw, first and previous folders into the matching benchmark directories.
-Check 84 primary, 120 fresh and 24 prior-version primary records. Stage
+Check 93 primary, 132 fresh and 27 prior-version primary records. Stage
 new data separately so versioned filenames from a previous run cannot leak
 into the release. Keep the previous measurements in the previous tag. For Match
 rules, take both current mode files and both previous mode files. Check
@@ -47,7 +47,9 @@ comparable hardware. Keep the previous version in Git history.
 2. Follow the [build steps](../README.md#build-and-test). Test empty, null,
    duplicate, overflow, unsorted, skew and multi-reader cases. Verify complete
    and partial rounds, shuffled visits, nonuniform counts, rejected inputs
-   and the extended directory limit. Check both WebAssembly demos. Rebuild
+   and the extended directory limit. Verify serial/parallel index equivalence,
+   missing visits across worker boundaries, and the 64-visit cap. Check all
+   three WebAssembly demos and the live star link. Rebuild
    `site/windowjoin.wasm` and smoke-test the playground and chart on phone
    and desktop widths, including reduced motion.
 3. Open a pull request against main from the maintainer branch. Include

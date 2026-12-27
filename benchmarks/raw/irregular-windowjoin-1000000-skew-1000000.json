@@ -1,32 +1,32 @@
 {
   "engine": "windowjoin",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "rows": 1000000,
   "shape": "skew",
   "batch": 1000000,
   "seed": 31415,
-  "right_conversion_ns": 588,
-  "index_ns": 5653978,
+  "right_conversion_ns": 1071,
+  "index_ns": 5474273,
   "right_sort_ns": 0,
-  "peak_tree_rss_bytes": 148242432,
+  "peak_tree_rss_bytes": 147623936,
   "sample_columns": [
     "left_conversion_ns",
     "query_ns"
   ],
   "samples": [
     [
-      1574,
-      16646710
+      1422,
+      19521895
     ]
   ],
   "validated_rows": 1000000,
   "python": "3.12.16",
-  "cpu": "Intel(R) Xeon(R) 6975P-C",
-  "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+  "cpu": "AMD EPYC 7763 64-Core Processor",
+  "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
   "numpy": "2.5.5",
   "logical_cpus": 4,
-  "run": "52100077792",
-  "revision": "2a03baff8cd4da4b75ce7de54d4a2b64e02ccbf3",
+  "run": "52105016470",
+  "revision": "45360797804ce7f6a939328fbd48ad78174a88fd",
   "keys": "irregular",
   "layout": "packed",
   "retained_bytes": 10097176,

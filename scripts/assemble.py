@@ -26,7 +26,7 @@ with tarfile.open(sdist) as files:
     names = files.getnames()
     for name in ["native/package.blood", "native/lib.blood", "native/abi.blood", "native/index.blood",
                  "native/packed.blood", "native/schedule.blood", "native/rounds.blood",
-                 "native/lib_tests.blood", "scripts/build.py",
+                 "native/stream.blood", "native/lib_tests.blood", "scripts/build.py",
                  "windowjoin/__init__.py"]:
         assert f"{base}/{name}" in names
 shutil.copyfile(sdist, target / sdist.name)

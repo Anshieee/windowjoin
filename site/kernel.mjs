@@ -23,9 +23,9 @@ export function snapshot(e, groups, times) {
 
 // Build once, lazily. This generator supplies synthetic browser data only.
 // Every group lookup and every result position comes from the Blood ABI.
-export function shuffledSnapshot(e) {
+export function shuffledSnapshot(e, replacement=false) {
   const width = 65536, rounds = 8, n = width * rounds
-  const words = Number(e.wj_packed_size(BigInt(n)))
+  const words = Number(replacement ? e.wj_extended_size(BigInt(n)) : e.wj_packed_size(BigInt(n)))
   const data = e.blood_alloc(8 * (words + 2*n + 3), 8)
   const g = data + 8*words, t = g + 8*n, qg = t + 8*n, qt = qg + 8, out = qt + 8
   const view = (pos, count=1) => new BigInt64Array(e.memory.buffer, pos, count)
@@ -52,15 +52,18 @@ export function shuffledSnapshot(e) {
       order[j] = tmp
     }
     for (let j=0; j<width; j++) {
-      const i = b*width+j, code = order[j]
-      const tick = b*12 + 4 + Math.floor(j*5/width)
+      const i = b*width+j
+      // The first sweep establishes the station population. Later random
+      // sweeps draw with replacement. A common tick makes duplicate visits visible.
+      const code = replacement && b>0 ? random() & 65535 : order[j]
+      const tick = replacement ? b*12 + 6 : b*12 + 4 + Math.floor(j*5/width)
       times[i] = BigInt(tick)
       groups[i] = labels[code]
       if (code < 2) stations[code].push({i,t:tick})
     }
   }
-  if (e.wj_pack(g,n,t,n,data,words)!==2 || e.wj_strategy(data,words)!==4)
-    throw Error("The shuffled history failed verification")
+  if (e.wj_pack(g,n,t,n,data,words)!==2 || e.wj_strategy(data,words)!==(replacement ? 5 : 4))
+    throw Error("The large history failed verification")
   return {stations, labels, find(group,time,direction,exact,tolerance) {
     view(qg)[0] = labels[group]
     view(qt)[0] = BigInt(time)

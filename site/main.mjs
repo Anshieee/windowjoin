@@ -10,12 +10,19 @@ async function playground(){
     stations: [0,1].map(g=>times.flatMap((t,i)=>groups[i]===g?[{i,t}]:[])),
     find: snapshot(instance.exports, groups, times)
   }
-  let sample=small, large
+  let sample=small, large, stream
   $("small").onclick=()=>{ sample=small; render() }
-  $("rounds").onclick=()=>{
+  $("rounds").onclick=()=>loadHistory(false)
+  $("stream").onclick=()=>loadHistory(true)
+  function loadHistory(replacement){
     try {
-      large ??= shuffledSnapshot(instance.exports)
-      sample=large
+      if (replacement) {
+        stream ??= shuffledSnapshot(instance.exports,true)
+        sample=stream
+      } else {
+        large ??= shuffledSnapshot(instance.exports)
+        sample=large
+      }
       render()
     } catch {
       $("dataset").textContent="Could not load the large example. The 12-event example is still available."
@@ -28,8 +35,9 @@ async function playground(){
     const hit=events.find(event=>event.i===row)
     $("small").setAttribute("aria-pressed",String(sample===small))
     $("rounds").setAttribute("aria-pressed",String(sample===large))
+    $("stream").setAttribute("aria-pressed",String(sample===stream))
     $("dataset").textContent=sample===small ? "12 events · 2 stations · original row IDs" :
-      "8 rounds · station ID "+sample.labels[g].toString()
+      (sample===stream ? "Stream · "+events.length+" visits" : "8 rounds")+" · station ID "+sample.labels[g].toString()
     $("tick").value = q
     $("answer").textContent = row < 0 ? "No match" : "Row "+row+" · t = "+hit.t
     $("track").replaceChildren()
@@ -39,7 +47,7 @@ async function playground(){
       seen.add(t)
       const point = document.createElement("button")
       const ids = events.filter(event=>event.t===t).map(event=>event.i)
-      point.textContent = t + (ids.length===2 ? "×2" : "")
+      point.textContent = t + (ids.length>1 ? "×"+ids.length : "")
       point.title = "Set probe to "+t+" · rows "+ids.join(", ")
       point.style.left = t+"%"
       if (ids.includes(row)) point.className = "hit"
@@ -62,8 +70,8 @@ async function costs(){
     const dense=$("width").value==="1000000"
     if(dense) $("rows").value="1000000"
     const codes=$("codes").value, batches=$("batches")
-    const firstOnly=codes==="random"
-    $("shape").disabled=codes==="many" || codes==="shuffled" || firstOnly
+    const firstOnly=codes==="iid"
+    $("shape").disabled=codes==="many" || codes==="shuffled" || codes==="random" || firstOnly
     if($("shape").disabled) $("shape").value="uniform"
     if(firstOnly || (dense && +batches.value>0)) batches.value="fresh"
     batches.disabled=firstOnly
@@ -74,6 +82,7 @@ async function costs(){
     const layout={
       schedule:"Verified schedule · Each group repeats in the same position every round.",
       rounds:"Shuffled rounds · One verified visit per station in each complete round.",
+      stream:"Stream · Checkpoints link earlier visits, including across gaps. Up to four tasks build the index.",
       extended:"Eight-row pages · Some groups repeat while others are absent.",
       pages:"Group pages · The hot group appears nine times in every ten rows.",
       columns:"Columns · The general index sorts the original positions."
@@ -84,7 +93,8 @@ async function costs(){
       irregular:"1,024 irregular int64 labels, including both signed endpoints.",
       many:"65,536 signed IDs, equally spaced.",
       shuffled:"65,536 irregular int64 labels with the visit order shuffled independently each round.",
-      random:"65,536 irregular int64 labels sampled with replacement after the first round. First-call trials only."
+      random:"All groups appear once before independent draws begin.",
+      iid:"Independent draws from row zero. First-call trials only."
     }[codes]
     $("layout").textContent=layout+" "+scope
     const current=data[0].ms[k], previous=data.at(-1).ms[k]
@@ -105,7 +115,7 @@ async function costs(){
     }
     const winner=best.name+" took the least total time in this run. "
     $("finding").textContent=winner+(fresh
-      ? "Bars show median totals for five fresh snapshots. Windowjoin 0.5.0 took "+data[0].build.toFixed(3)+
+      ? "Bars show median totals for five fresh snapshots. Windowjoin 0.6.0 took "+data[0].build.toFixed(3)+
         " ms to build and "+data[0].query.toFixed(3)+" ms for its first query, measured as separate medians. "+
         "The last bar shows the previous release."
       : "Windowjoin’s "+(dense?"single warm query took ":"median warm query over 100 batches took ")+
@@ -117,8 +127,8 @@ async function costs(){
 costs().catch(()=>{$("chart").textContent="See raw measurements below."})
 
 function command(){
-  const file="windowjoin-0.5.0-py3-none-"+$("platform").value+".whl"
-  $("command").textContent="python -m pip install https://github.com/Bloodstride-Labs/windowjoin/releases/download/v0.5.0/"+file
+  const file="windowjoin-0.6.0-py3-none-"+$("platform").value+".whl"
+  $("command").textContent="python -m pip install https://github.com/Bloodstride-Labs/windowjoin/releases/download/v0.6.0/"+file
 }
 $("platform").onchange=command
 $("clipboard").onclick=async()=>{

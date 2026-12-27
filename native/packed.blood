@@ -93,7 +93,8 @@ pub fn extended_size(n: u64) -> u64 {
     if n < 65536 || n > 4294967295 { return 0 }
     let cap = round_limit(n)
     let pages = (n + 7) / 8 + cap
-    align_page(5 + cap + pages) + pages * 8 + 2 * slots(cap)
+    let ordinary = align_page(5 + cap + pages) + pages * 8 + 2 * slots(cap)
+    std.num.max(ordinary, stream_size(n))
 }
 
 priv fn row_bits(n: u64) -> i64 {
@@ -117,6 +118,12 @@ pub fn pack(g: [i64], t: [i64], mut data: [i64]) -> i32 {
     if data.len == 0 { return 1 }
     if !extended && schedule(g, t, mut data) { return 2 }
     if !extended && pack_rounds(g, t, mut data) { return 2 }
+    if extended && pack_stream(g, t, mut data) { return 2 }
+    pack_pages(g, t, extended, mut data)
+}
+
+priv fn pack_pages(g: [i64], t: [i64], extended: bool, mut data: [i64]) -> i32 {
+    let n = g.len
     let bits = row_bits(n)
     let base = t[0]
     let span = t[n - 1].wrapping_sub(base)
@@ -332,6 +339,9 @@ pub fn probe(data: [i64], g: [i64], t: [i64], valid: [u8], direction: u32,
        direction > 2 || exact > 1 || duplicates > 2 { return -1 }
     if data[0] == 0 {
         return probe_rounds(data, g, t, valid, direction, exact, duplicates, tolerance, mut out)
+    }
+    if data[0] == -1 {
+        return probe_stream(data, g, t, valid, direction, exact, duplicates, tolerance, mut out)
     }
     if data[0] < 0 {
         return scheduled_probe(data, g, t, valid, direction, exact, duplicates, tolerance, mut out)

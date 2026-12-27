@@ -1,0 +1,336 @@
+namespace windowjoin
+
+/// Like pack, using the caller's task provider for the stream build.
+pub fn pack_parallel(g: [i64], t: [i64], mut data: [i64]) -> i32 needs { std.tasks.Tasks } {
+    if g.len != t.len { return -1 }
+    if g.len >= 524288 && data.len > 0 && data.len == extended_size(g.len) {
+        if parallel_stream(g, t, mut data) { return 2 }
+        return pack_pages(g, t, true, mut data)
+    }
+    pack(g, t, mut data)
+}
+
+// Chronological blocks are independent of visit counts. Each record stores
+// a 31-bit tick delta, a 16-bit dense group and a 16-bit link to the preceding
+// visit within its block. The first visit links to itself. Each checkpoint
+// stores the latest original row + 1 for every group (zero for absent keys).
+priv const STREAM_WIDTH: u64 = 65536
+priv const STREAM_BUCKETS: u64 = 32768
+priv const STREAM_HEADER: u64 = 98308
+priv const STREAM_MASK: u64 = 65535
+priv const MAX_CHAIN: u64 = 64
+
+priv fn stream_size(n: u64) -> u64 {
+    if n < 524288 || n > 2147483647 { return 0 }
+    STREAM_HEADER + n + round_count(n, STREAM_WIDTH) * (1 + STREAM_BUCKETS)
+}
+
+// When the input starts with repeated keys, collect unique labels without
+// assuming the first block contains the population. A late label above the
+// capacity invalidates the candidate when the records are checked.
+priv fn discover(g: [i64], mut data: [i64]) -> u64 {
+    let labels = Vec.filled<i64>(STREAM_WIDTH, 0)
+    let table = Vec.filled<i64>(2 * STREAM_WIDTH, 0)
+    let count: u64 = 0
+    let have_zero = false
+    for i in 0..g.len {
+        let key = g[i]
+        // Store full keys so a repeated visit is a single table read. Zero
+        // is represented by its own occupancy flag, not lost as an empty slot.
+        if key == 0 {
+            if have_zero { continue }
+            have_zero = true
+        } else {
+            let slot = bucket(key, 2 * STREAM_WIDTH - 1)
+            let steps: u64 = 0
+            while table[slot] != 0 && table[slot] != key {
+                steps += 1
+                if steps == 64 { return 0 }
+                slot = (slot + 1) & (2 * STREAM_WIDTH - 1)
+            }
+            if table[slot] == key { continue }
+            table[slot] = key
+        }
+        labels[count] = key
+        count += 1
+        if count == STREAM_WIDTH { break }
+    }
+    if count < STREAM_BUCKETS { return 0 }
+    directory(labels, STREAM_WIDTH, mut data)
+}
+
+@inline(always)
+priv fn link_visit(mut heads: [u64], id: u64, first: u64, k: u64, delta: i64) -> i64 {
+    let state = heads[id]
+    let prev = state & 4294967295
+    let count = state >> 32
+    if count >= MAX_CHAIN { return -1 }
+    let link = if prev <= first { k } else { prev - first - 1 }
+    heads[id] = ((count + 1) << 32) | (first + k + 1)
+    (delta << 32) | (id.to_i64() << 16) | link.to_i64()
+}
+
+priv const STREAM_STRIDE: u64 = 98305
+
+// Each worker handles complete blocks (and possibly the partial tail).
+// Its checkpoints are cumulative within this partition until the join.
+priv fn build_part(dict: [i64], g: [i64], t: [i64], p: u64, first_row: u64, mut data: [i64]) -> bool {
+    let blocks = round_count(data.len, STREAM_STRIDE)
+    let n = g.len
+    let groups = 4 + STREAM_BUCKETS
+    let last = if first_row == 0 { t[0] } else { t[first_row - 1] }
+    let heads = Vec.filled<u64>(STREAM_WIDTH, 0)
+    for b in 0..blocks {
+        let block = b * STREAM_STRIDE
+        let records = block + 1 + STREAM_BUCKETS
+        let local = b * STREAM_WIDTH
+        let first = first_row + local
+        let stop = std.num.min(n, first + STREAM_WIDTH)
+        let base = t[first]
+        let span = t[stop - 1].wrapping_sub(base)
+        if base < last || span < 0 || span > 2147483647 { return false }
+        data[block] = base
+        let i = first
+        while i + 4 <= stop {
+            let a = rank_id(dict, STREAM_BUCKETS, g[i])
+            let c = rank_id(dict, STREAM_BUCKETS, g[i + 1])
+            let d = rank_id(dict, STREAM_BUCKETS, g[i + 2])
+            let e = rank_id(dict, STREAM_BUCKETS, g[i + 3])
+            if a >= p || c >= p || d >= p || e >= p ||
+               dict[groups + a] != g[i] || dict[groups + c] != g[i + 1] ||
+               dict[groups + d] != g[i + 2] || dict[groups + e] != g[i + 3] { return false }
+            if t[i] < last || t[i + 1] < t[i] || t[i + 2] < t[i + 1] ||
+               t[i + 3] < t[i + 2] || t[i + 3] > t[stop - 1] { return false }
+            let k = i - first
+            let w0 = link_visit(mut heads, a, first, k, t[i] - base)
+            let w1 = link_visit(mut heads, c, first, k + 1, t[i + 1] - base)
+            let w2 = link_visit(mut heads, d, first, k + 2, t[i + 2] - base)
+            let w3 = link_visit(mut heads, e, first, k + 3, t[i + 3] - base)
+            if (w0 | w1 | w2 | w3) < 0 { return false }
+            data[records + k] = w0
+            data[records + k + 1] = w1
+            data[records + k + 2] = w2
+            data[records + k + 3] = w3
+            last = t[i + 3]
+            i += 4
+        }
+        while i < stop {
+            let id = rank_id(dict, STREAM_BUCKETS, g[i])
+            if id >= p || dict[groups + id] != g[i] || t[i] < last || t[i] > t[stop - 1] { return false }
+            let word = link_visit(mut heads, id, first, i - first, t[i] - base)
+            if word < 0 { return false }
+            data[records + (i - first)] = word
+            last = t[i]
+            i += 1
+        }
+        let dest = block + 1
+        for j in 0..STREAM_BUCKETS {
+            let lo = heads[2 * j] & 4294967295
+            let hi = heads[2 * j + 1] & 4294967295
+            heads[2 * j] = lo
+            heads[2 * j + 1] = hi
+            data[dest + j] = (lo | (hi << 32)).to_i64()
+        }
+    }
+    true
+}
+
+priv fn build_parts(dict: [i64], g: [i64], t: [i64], p: u64, part: u64,
+                    mut dst: [i64]) needs { std.tasks.Tasks } {
+    std.tasks.par_for_chunks_mut(mut dst, part * STREAM_STRIDE, { i: u64, mut chunk: [i64] =>
+        if !build_part(dict, g, t, p, i * part * STREAM_WIDTH, mut chunk) { chunk[1] = -1 }
+    })
+}
+
+// Fill only missing checkpoint entries at the start of a partition. Once
+// a whole block needs no repairs, all subsequent local heads are valid.
+priv fn carry(mut data: [i64], first: u64, stop: u64) {
+    for b in first..stop {
+        let dst = STREAM_HEADER + b * STREAM_STRIDE + 1
+        let changes: i64 = 0
+        for j in 0..STREAM_BUCKETS {
+            let cur = data[dst + j]
+            let prev = data[dst + j - STREAM_STRIDE]
+            let lo = if (cur & 4294967295) == 0 { prev } else { cur }
+            let hi = if (cur >> 32) == 0 { prev } else { cur }
+            let fixed = (lo & 4294967295) | (hi & ~4294967295i64)
+            changes = changes | (cur ^ fixed)
+            data[dst + j] = fixed
+        }
+        if changes == 0 { break }
+    }
+}
+
+priv fn stream_keys(g: [i64], mut dict: [i64]) -> u64 {
+    let p = directory(g, STREAM_WIDTH, mut dict)
+    if p == STREAM_WIDTH { return p }
+    discover(g, mut dict)
+}
+
+priv fn pack_stream(g: [i64], t: [i64], mut data: [i64]) -> bool {
+    let n = g.len
+    let size = stream_size(n)
+    if size == 0 || data.len < size || t[0] > t[n - 1] { return false }
+    let dict = Vec.filled<i64>(STREAM_HEADER, 0)
+    let p = stream_keys(g, mut dict)
+    if p == 0 { return false }
+    if !build_part(dict, g, t, p, 0, mut data[STREAM_HEADER..size]) { return false }
+    finish_stream(dict, n, p, round_count(n, STREAM_WIDTH), mut data)
+}
+
+priv fn parallel_stream(g: [i64], t: [i64], mut data: [i64]) -> bool needs { std.tasks.Tasks } {
+    let n = g.len
+    let size = stream_size(n)
+    if size == 0 || data.len < size || t[0] > t[n - 1] { return false }
+    let dict = Vec.filled<i64>(STREAM_HEADER, 0)
+    let p = stream_keys(g, mut dict)
+    if p == 0 { return false }
+    let part = (round_count(n, STREAM_WIDTH) + 3) / 4
+    build_parts(dict, g, t, p, part, mut data[STREAM_HEADER..size])
+    finish_stream(dict, n, p, part, mut data)
+}
+
+priv fn finish_stream(dict: [i64], n: u64, p: u64, part: u64, mut data: [i64]) -> bool {
+    let blocks = round_count(n, STREAM_WIDTH)
+    for b in 0..round_count(blocks, part) {
+        let first = b * part
+        if data[STREAM_HEADER + first * STREAM_STRIDE + 1] < 0 { return false }
+        if first > 0 { carry(mut data, first, std.num.min(blocks, first + part)) }
+    }
+    for j in 4..STREAM_HEADER { data[j] = dict[j] }
+    data[0] = -1
+    data[1] = n.to_i64()
+    data[2] = p.to_i64()
+    data[3] = blocks.to_i64()
+    true
+}
+
+@inline(always)
+priv fn head_at(data: [i64], block: u64, id: u64) -> u64 {
+    let pair = data[STREAM_HEADER + block * STREAM_STRIDE + 1 + (id >> 1)].to_u64()
+    (pair >> ((id & 1) << 5)) & 4294967295
+}
+
+@inline(always)
+priv fn word_at(row: u64) -> u64 {
+    STREAM_HEADER + row + ((row >> 16) + 1) * (1 + STREAM_BUCKETS)
+}
+
+@inline(always)
+priv fn stream_tick(data: [i64], row: u64) -> i64 {
+    data[STREAM_HEADER + (row >> 16) * STREAM_STRIDE] + (data[word_at(row)] >> 32)
+}
+
+@derive(Copy)
+priv struct Neighbors { before: u64, after: u64 }
+
+// Find the first block whose last known visit passes the requested
+// boundary. Carrying heads across empty blocks makes the predicate monotone.
+// Both results are one-based. Zero denotes a missing side.
+priv fn neighbors(data: [i64], id: u64, time: i64, upper: bool) -> Neighbors {
+    let blocks = data[3].to_u64()
+    let lo: u64 = 0
+    let hi = blocks
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2
+        let head = head_at(data, mid, id)
+        let passed = false
+        if head != 0 {
+            let value = stream_tick(data, head - 1)
+            passed = value > time || (!upper && value == time)
+        }
+        if passed { hi = mid } else { lo = mid + 1 }
+    }
+    let prior = if lo == 0 { 0u64 } else { head_at(data, lo - 1, id) }
+    if lo == blocks { return Neighbors { before: prior, after: 0 } }
+    let current = head_at(data, lo, id)
+    let next: u64 = 0
+    let first = lo * STREAM_WIDTH
+    for step in 0..MAX_CHAIN {
+        let row = current - 1
+        let value = stream_tick(data, row)
+        if value < time || (upper && value == time) {
+            return Neighbors { before: current, after: next }
+        }
+        next = current
+        let previous = first + (data[word_at(row)].to_u64() & STREAM_MASK)
+        if previous == row { break }
+        current = previous + 1
+    }
+    Neighbors { before: prior, after: next }
+}
+
+priv fn stream_pick(data: [i64], id: u64, time: i64, direction: u32,
+                    exact: bool, duplicates: u32, tolerance: u64) -> i64 {
+    let upper = if direction == 1 { !exact } else { exact }
+    let pair = neighbors(data, id, time, upper)
+    let next = pair.after
+    if direction == 2 && !exact && next != 0 && stream_tick(data, next - 1) == time {
+        next = neighbors(data, id, time, true).after
+    }
+    let hit: u64 = 0
+    let limit = tolerance
+    if direction != 1 && pair.before != 0 {
+        let distance = gap(time, stream_tick(data, pair.before - 1))
+        if distance <= limit {
+            hit = pair.before
+            limit = distance
+        }
+    }
+    if direction != 0 && next != 0 {
+        let distance = gap(stream_tick(data, next - 1), time)
+        if distance < limit || (hit == 0 && distance == limit) { hit = next }
+    }
+    if hit == 0 { return -1 }
+    if duplicates != 0 {
+        let value = stream_tick(data, hit - 1)
+        if duplicates == 1 { hit = neighbors(data, id, value, false).after }
+        else { hit = neighbors(data, id, value, true).before }
+    }
+    hit.to_i64() - 1
+}
+
+// Resolve all signed IDs first so the independent loads can overlap.
+// out is private to this call and doubles as the temporary ID vector.
+priv fn stream_sweep(data: [i64], g: [i64], t: [i64], mut out: [i64]) -> u64 {
+    let n = data[1].to_u64()
+    let p = data[2].to_u64()
+    for i in 0..g.len {
+        let id = rank_id(data, STREAM_BUCKETS, g[i])
+        out[i] = if id < p && data[4 + STREAM_BUCKETS + id] == g[i] { id.to_i64() } else { -1 }
+    }
+    let heads = Vec.filled<i64>(STREAM_WIDTH, -1)
+    let pos: u64 = 0
+    let last = std.i64.MIN
+    for i in 0..t.len {
+        let time = t[i]
+        if time < last { return i }
+        last = time
+        while pos < n && stream_tick(data, pos) <= time {
+            let word = data[word_at(pos)]
+            heads[((word >> 16) & 65535).to_u64()] = pos.to_i64()
+            pos += 1
+        }
+        if out[i] >= 0 { out[i] = heads[out[i].to_u64()] }
+    }
+    t.len
+}
+
+priv fn probe_stream(data: [i64], g: [i64], t: [i64], valid: [u8], direction: u32,
+                     exact: u32, duplicates: u32, tolerance: u64, mut out: [i64]) -> i32 {
+    if data[1] < 524288 || data[1] > 2147483647 || data[2] < 1 || data[2] > 65536 { return -1 }
+    let n = data[1].to_u64()
+    if data.len != extended_size(n) || data[3] != round_count(n, STREAM_WIDTH).to_i64() { return -1 }
+    let first: u64 = 0
+    if direction == 0 && exact == 1 && duplicates != 1 && tolerance == std.u64.MAX &&
+       valid.len == 0 && g.len >= n / 8 && t[0] <= t[t.len - 1] {
+        first = stream_sweep(data, g, t, mut out)
+    }
+    for i in first..g.len {
+        let id = rank_id(data, STREAM_BUCKETS, g[i])
+        if (valid.len != 0 && valid[i] == 0) || id >= data[2].to_u64() ||
+           data[4 + STREAM_BUCKETS + id] != g[i] { out[i] = -1 }
+        else { out[i] = stream_pick(data, id, t[i], direction, exact == 1, duplicates, tolerance) }
+    }
+    1
+}
