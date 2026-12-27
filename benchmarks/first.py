@@ -13,6 +13,12 @@ def main():
     row = np.arange(m.N, dtype=np.int64)
     right = dict(t=2 * row, g=m.groups(row), rid=row)
     x, expected = m.batch(0)
+    # An injective relabeling preserves every expected position but forces
+    # the general layout, giving a control for the compact-code assumption.
+    wide = os.getenv("WJ_WIDE") == "1"
+    if wide:
+        for table in (right, x):
+            table["g"] = table["g"] * 104729 - 1000001
     convert, build, run = m.configure()
 
     def measure_once():
@@ -41,7 +47,11 @@ def main():
                     seed=m.SEED, run=os.getenv("GITHUB_RUN_ID"), revision=os.getenv("GITHUB_SHA"),
                     sample_columns=["right_conversion_ns", "constructor_ns", "probe_conversion_ns",
                                     "first_query_ns"], samples=samples)
+    metadata.update(wide_codes=wide, python=m.platform.python_version(), platform=m.platform.platform(),
+                    logical_cpus=os.cpu_count(), numpy=np.__version__)
     path = Path("benchmarks/first") / f"{m.ENGINE}-{release}-{m.N}-{m.SHAPE}-{m.B}.json"
+    if wide:
+        path = path.with_name("wide-" + path.name)
     path.parent.mkdir(exist_ok=True)
     path.write_text(json.dumps(metadata, indent=2) + "\n")
     arr = np.array(samples) / 1e6

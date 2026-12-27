@@ -66,8 +66,9 @@ def _column(x, timestamp):
         unit, step = np.datetime_data(a.dtype)
         if step != 1 or unit not in ("s", "ms", "us", "ns"):
             raise TypeError("use datetime64[s], [ms], [us] or [ns]")
-        present = ~np.isnat(a)
-        valid = present if valid is None else valid & present
+        missing = np.isnat(a)
+        if missing.any():
+            valid = ~missing if valid is None else valid & ~missing
         a = a.astype("=M8[" + unit + "]", copy=False).view(np.int64)
     if a.size and a.dtype.kind not in "iu":
         raise TypeError("expected integer codes or ticks, use a masked array for nulls")
@@ -106,7 +107,8 @@ class Index:
         if not verify and not mask.size:
             words = _lib.wj_packed_size(g.size)
             if words:
-                data = np.empty(words, dtype=np.int64)
+                # Keep unused page slots deterministic if the object is serialized.
+                data = np.zeros(words, dtype=np.int64)
                 if _check(_lib.wj_pack(*_buffers(g, t, data))) == 2:
                     data.flags.writeable = False
                     self._data = (data,)

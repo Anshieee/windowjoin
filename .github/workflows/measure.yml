@@ -46,6 +46,13 @@ jobs:
               python benchmarks/first.py "$engine" "$N" "$SHAPE" "$b" 5
             done
           done
+          if [ "$SHAPE" = uniform ]; then
+            for b in $widths; do
+              for engine in windowjoin pandas polars; do
+                WJ_WIDE=1 python benchmarks/first.py "$engine" "$N" "$SHAPE" "$b" 5
+              done
+            done
+          fi
       - name: Compare all engines on this runner
         if: inputs.quick != true
         run: |

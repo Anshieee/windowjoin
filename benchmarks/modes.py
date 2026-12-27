@@ -12,7 +12,7 @@ import polars as pl
 import pyarrow as pa
 import duckdb
 import iceblood
-from windowjoin import Index
+from windowjoin import Index, __version__
 
 n = int(sys.argv[1])
 rng = np.random.default_rng(9071)
@@ -117,4 +117,8 @@ with duckdb.connect(config={"threads": 4}) as duck, iceblood.connect(init=False,
                 results[name].append(validate(lookup, expected))
         report["queries_ns"][mode] = results
         print(n, mode, results, flush=True)
-Path(f"benchmarks/modes-{n}.json").write_text(json.dumps(report, indent=2) + "\n")
+report["versions"]["windowjoin"] = __version__
+report["revision"] = os.getenv("GITHUB_SHA")
+target = Path(os.getenv("WJ_MODES", "benchmarks"))
+target.mkdir(parents=True, exist_ok=True)
+(target / f"modes-{n}.json").write_text(json.dumps(report, indent=2) + "\n")
