@@ -1,0 +1,56 @@
+{
+  "engine": "polars",
+  "version": "2.2.0",
+  "rows": 1000000,
+  "shape": "uniform",
+  "batch": 1024,
+  "seed": 31415,
+  "run": "52093891618",
+  "revision": "1051328614c4c95f54c604ef68d704f52f0fc242",
+  "sample_columns": [
+    "right_conversion_ns",
+    "constructor_ns",
+    "probe_conversion_ns",
+    "first_query_ns"
+  ],
+  "samples": [
+    [
+      112385,
+      0,
+      42653,
+      20316729
+    ],
+    [
+      134448,
+      0,
+      39939,
+      13933861
+    ],
+    [
+      151714,
+      0,
+      51055,
+      15934947
+    ],
+    [
+      115210,
+      0,
+      38958,
+      13285351
+    ],
+    [
+      110343,
+      0,
+      38356,
+      13204671
+    ]
+  ],
+  "keys": "many",
+  "groups": 65536,
+  "layout": null,
+  "retained_bytes": null,
+  "python": "3.12.16",
+  "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+  "logical_cpus": 4,
+  "numpy": "2.5.5"
+}

@@ -1,0 +1,56 @@
+{
+  "engine": "pandas",
+  "version": "3.1.2",
+  "rows": 1000000,
+  "shape": "skew",
+  "batch": 1024,
+  "seed": 31415,
+  "run": "52093891618",
+  "revision": "1051328614c4c95f54c604ef68d704f52f0fc242",
+  "sample_columns": [
+    "right_conversion_ns",
+    "constructor_ns",
+    "probe_conversion_ns",
+    "first_query_ns"
+  ],
+  "samples": [
+    [
+      364179,
+      0,
+      100782,
+      11958958
+    ],
+    [
+      423869,
+      0,
+      137507,
+      11244901
+    ],
+    [
+      329858,
+      0,
+      99861,
+      9493659
+    ],
+    [
+      257087,
+      0,
+      94373,
+      9311685
+    ],
+    [
+      301755,
+      0,
+      99240,
+      9375761
+    ]
+  ],
+  "keys": "irregular",
+  "groups": 1024,
+  "layout": null,
+  "retained_bytes": null,
+  "python": "3.12.16",
+  "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+  "logical_cpus": 4,
+  "numpy": "2.5.5"
+}

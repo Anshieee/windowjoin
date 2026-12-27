@@ -13,7 +13,7 @@
   the header and WebAssembly binary, and inspect ABI diffs and trap semantics.
   Recheck supported CPU features and wheel tags on clean machines. Keep the
   compiler release fixed when comparing algorithm revisions.
-- Maintain the latest 0.2.x line. Use a patch for compatible fixes. For a
+- Maintain the latest 0.3.x line. Use a patch for compatible fixes. For a
   changed tie rule, missing-value contract, ABI or required CPU, document
   migration and advance the minor version before 1.0.
 
@@ -27,7 +27,9 @@ A semantic mismatch invalidates the timing. Inspect the first failing batch,
 including its seed, and add a regression before rerunning. Download all
 artifacts into a clean staging directory. For each Measure artifact, merge
 its raw, first and previous folders into the matching benchmark directories.
-Check 30 primary, 45 fresh and six prior-version primary records. For Match
+Check 48 primary, 96 fresh and twelve prior-version primary records. Stage
+new data separately so versioned filenames from a previous run cannot leak
+into the release. Keep the previous measurements in the previous tag. For Match
 rules, take both current mode files and both previous mode files. Check
 that each workflow's artifacts share a run ID and the same source revision.
 Regenerate the four Markdown tables and site data with `python benchmarks/report.py`.
@@ -37,7 +39,9 @@ comparable hardware. Keep the previous version in Git history.
 
 ## Cut a release
 
-1. Branch under the maintainer's GitHub handle. Update the native package,
+1. Open an issue describing the observed behavior and acceptance criteria.
+   Branch under the maintainer's GitHub handle and link the pull request
+   with a closing reference to the issue. Update the native package,
    Python module, pyproject, benchmark metadata, website version and wheel URLs.
    Update tests, README, changelog and any compatibility notes.
 2. Follow the [build steps](../README.md#build-and-test). Test empty, null,

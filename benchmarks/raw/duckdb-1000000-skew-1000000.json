@@ -5,26 +5,29 @@
   "shape": "skew",
   "batch": 1000000,
   "seed": 31415,
-  "right_conversion_ns": 1344141,
+  "right_conversion_ns": 1049414,
   "index_ns": 0,
   "right_sort_ns": 0,
-  "peak_tree_rss_bytes": 569405440,
+  "peak_tree_rss_bytes": 541782016,
   "sample_columns": [
     "left_conversion_ns",
     "query_ns"
   ],
   "samples": [
     [
-      1029797,
-      236128493
+      923353,
+      171100028
     ]
   ],
   "validated_rows": 1000000,
   "python": "3.12.16",
-  "cpu": "AMD EPYC 7763 64-Core Processor",
+  "cpu": "AMD EPYC 9V74 80-Core Processor",
   "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
   "numpy": "2.5.5",
   "logical_cpus": 4,
-  "run": "52090562893",
-  "revision": "3522b8e9c9f8ca898f030eefab1e346646794bcb"
+  "run": "52093891618",
+  "revision": "1051328614c4c95f54c604ef68d704f52f0fc242",
+  "keys": "compact",
+  "layout": null,
+  "retained_bytes": null
 }
