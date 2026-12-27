@@ -141,7 +141,9 @@ def main():
     if Path("/proc/cpuinfo").exists():
         cpu = next(x.split(":", 1)[1].strip() for x in Path("/proc/cpuinfo").read_text().splitlines()
                    if x.startswith("model name"))
-    meta = dict(engine=ENGINE, version="0.1.0" if build else version(ENGINE), rows=N,
+    if build:
+        from windowjoin import __version__ as release
+    meta = dict(engine=ENGINE, version=release if build else version(ENGINE), rows=N,
                 shape=SHAPE, batch=B, seed=SEED, right_conversion_ns=conversion,
                 index_ns=creation - (h.order_ns if build else 0),
                 right_sort_ns=h.order_ns if build else 0, peak_tree_rss_bytes=peak,
@@ -149,7 +151,7 @@ def main():
                 validated_rows=K * B, python=platform.python_version(), cpu=cpu,
                 platform=platform.platform(), numpy=np.__version__, logical_cpus=os.cpu_count(),
                 run=os.getenv("GITHUB_RUN_ID"), revision=os.getenv("GITHUB_SHA"))
-    path = Path("benchmarks/raw") / f"{ENGINE}-{N}-{SHAPE}-{B}.json"
+    path = Path(os.getenv("WJ_RESULTS", "benchmarks/raw")) / f"{ENGINE}-{N}-{SHAPE}-{B}.json"
     path.parent.mkdir(exist_ok=True)
     path.write_text(json.dumps(meta, indent=2) + "\n")
 

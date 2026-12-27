@@ -1,0 +1,211 @@
+namespace windowjoin
+
+// A page holds 32 time/row words from one group. Logical positions in a
+// group are contiguous. Only the directory needs remapping at page boundaries.
+@inline(always)
+priv fn align_page(n: u64) -> u64 {
+    (n + 31) & ~31u64
+}
+
+priv fn capacity(n: u64) -> u64 {
+    std.num.min(4096u64, n / 128)
+}
+
+/// Number of i64 words to reserve for a candidate index. Zero means use order/gather.
+pub fn packed_size(n: u64) -> u64 {
+    if n < 4096 || n > 4294967295 { return 0 }
+    let groups = capacity(n)
+    let pages = (n + 31) / 32 + groups
+    align_page(4 + groups + pages) + pages * 32
+}
+
+priv fn row_bits(n: u64) -> i64 {
+    let width: i64 = 0
+    let v = n - 1
+    while v != 0 {
+        width += 1
+        v = v >> 1
+    }
+    width
+}
+
+/// Pack mask-free chronological input. Returns 2 for success, 1 to retry
+/// with the general builder or -1 for inconsistent dimensions.
+pub fn pack(g: [i64], t: [i64], mut data: [i64]) -> i32 {
+    let n = g.len
+    if n != t.len || data.len != packed_size(n) { return -1 }
+    if data.len == 0 { return 1 }
+    let bits = row_bits(n)
+    let base = t[0]
+    let span = t[n - 1].wrapping_sub(base)
+    if span < 0 || span > (std.i64.MAX >> bits) { return 1 }
+    let cap = capacity(n)
+    let blocks = (n + 31) / 32 + cap
+    let start = align_page(4 + cap + blocks)
+    let cursor = Vec.filled<u64>(cap, 0)
+    let owner = Vec.filled<u64>(blocks, 0)
+    // Header: original length, time origin, bit width, then an initial
+    // zero and one (exclusive, unpadded) logical end position per code.
+    data[0] = n.to_i64()
+    data[1] = base
+    data[2] = bits
+    for k in 0..(cap + 1) { data[3 + k] = 0 }
+    let used: u64 = 0
+    let last = base
+    for i in 0..n {
+        let code = g[i]
+        let time = t[i]
+        if code < 0 || code >= cap.to_i64() || time < last { return 1 }
+        last = time
+        let k = code.to_u64()
+        let p = cursor[k]
+        if (p & 31) == 0 {
+            p = start + used * 32
+            owner[used] = k
+            used += 1
+            data[4 + k] += 32
+        }
+        // An intermediate value can exceed the final time on unsorted
+        // input. Reject it before packing to keep the shift in range.
+        if time > t[n - 1] { return 1 }
+        data[p] = ((time - base) << bits) | i.to_i64()
+        cursor[k] = p + 1
+    }
+    // Stable counting sort over page numbers only, with one write per page.
+    let logical: u64 = 0
+    for k in 0..cap {
+        let pad = (32 - (cursor[k] & 31)) & 31
+        cursor[k] = 4 + cap + (logical >> 5)
+        logical += data[4 + k].to_u64()
+        data[4 + k] = (logical - pad).to_i64()
+    }
+    for j in 0..used {
+        let k = owner[j]
+        data[cursor[k]] = (start + j * 32).to_i64()
+        cursor[k] += 1
+    }
+    2
+}
+
+@inline(always)
+priv fn record(data: [i64], table: u64, i: u64) -> i64 {
+    data[data[table + (i >> 5)].to_u64() + (i & 31)]
+}
+
+@inline(always)
+priv fn tick(data: [i64], table: u64, i: u64, base: i64, bits: i64) -> i64 {
+    base + (record(data, table, i) >> bits)
+}
+
+priv fn boundary(data: [i64], table: u64, start: u64, stop: u64, time: i64, upper: bool) -> u64 {
+    let lo = start
+    let hi = stop
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2
+        let value = tick(data, table, mid, data[1], data[2])
+        if value < time || (upper && value == time) { lo = mid + 1 }
+        else { hi = mid }
+    }
+    lo
+}
+
+priv fn choose(data: [i64], table: u64, start: u64, stop: u64, time: i64, pos: u64,
+               direction: u32, exact: bool, duplicates: u32, tolerance: u64) -> i64 {
+    let base = data[1]
+    let bits = data[2]
+    let next = pos
+    if direction == 2 && !exact && pos < stop && tick(data, table, pos, base, bits) == time {
+        next = boundary(data, table, pos, stop, time, true)
+    }
+    let chosen = stop
+    let limit = tolerance
+    if direction != 1 && pos > start {
+        let d = gap(time, tick(data, table, pos - 1, base, bits))
+        if d <= limit {
+            chosen = pos - 1
+            limit = d
+        }
+    }
+    if direction != 0 && next < stop {
+        let d = gap(tick(data, table, next, base, bits), time)
+        if d < limit || (d == limit && chosen == stop) { chosen = next }
+    }
+    if chosen == stop { return -1 }
+    let hit = tick(data, table, chosen, base, bits)
+    if duplicates == 1 && chosen > start && tick(data, table, chosen - 1, base, bits) == hit {
+        chosen = boundary(data, table, start, chosen, hit, false)
+    }
+    if duplicates == 2 && chosen + 1 < stop && tick(data, table, chosen + 1, base, bits) == hit {
+        chosen = boundary(data, table, chosen + 1, stop, hit, true) - 1
+    }
+    record(data, table, chosen) & ((1i64 << bits) - 1)
+}
+
+// For dense batches the per-group search boundary moves monotonically.
+// Return the first out-of-order probe to the independent binary-search loop.
+priv fn sweep(data: [i64], cap: u64, g: [i64], t: [i64], direction: u32, exact: bool,
+              duplicates: u32, tolerance: u64, mut out: [i64]) -> u64 {
+    let table = 4 + cap
+    let base = data[1]
+    let bits = data[2]
+    let mask = (1i64 << bits) - 1
+    let upper = if direction == 1 { !exact } else { exact }
+    let cursor = Vec.filled<u64>(cap, 0)
+    for k in 0..cap { cursor[k] = align_page(data[3 + k].to_u64()) }
+    let last = std.i64.MIN
+    for i in 0..g.len {
+        let time = t[i]
+        if time < last { return i }
+        last = time
+        let code = g[i]
+        if code < 0 || code >= cap.to_i64() {
+            out[i] = -1
+        } else {
+            let k = code.to_u64()
+            let start = align_page(data[3 + k].to_u64())
+            let stop = data[4 + k].to_u64()
+            let pos = cursor[k]
+            while pos < stop {
+                let value = tick(data, table, pos, base, bits)
+                if value > time || (!upper && value == time) { break }
+                pos += 1
+            }
+            cursor[k] = pos
+            if direction == 0 && duplicates != 1 && tolerance == std.u64.MAX {
+                out[i] = if pos > start { record(data, table, pos - 1) & mask } else { -1 }
+            } else {
+                out[i] = choose(data, table, start, stop, time, pos, direction, exact, duplicates, tolerance)
+            }
+        }
+    }
+    g.len
+}
+
+/// Query an immutable buffer returned by a successful pack call.
+pub fn probe(data: [i64], g: [i64], t: [i64], valid: [u8], direction: u32,
+             exact: u32, duplicates: u32, tolerance: u64, mut out: [i64]) -> i32 {
+    if data.len < 4 || data[0] < 4096 || data.len != packed_size(data[0].to_u64()) ||
+       g.len != t.len || out.len != g.len || (valid.len != 0 && valid.len != g.len) ||
+       direction > 2 || exact > 1 || duplicates > 2 { return -1 }
+    let n = data[0].to_u64()
+    let cap = capacity(n)
+    let table = 4 + cap
+    let upper = if direction == 1 { exact == 0 } else { exact == 1 }
+    let first: u64 = 0
+    if g.len >= n / 8 && valid.len == 0 && t[0] <= t[t.len - 1] {
+        first = sweep(data, cap, g, t, direction, exact == 1, duplicates, tolerance, mut out)
+    }
+    for i in first..g.len {
+        if g[i] < 0 || g[i] >= cap.to_i64() || (valid.len != 0 && valid[i] == 0) {
+            out[i] = -1
+        } else {
+            let k = g[i].to_u64()
+            let start = align_page(data[3 + k].to_u64())
+            let stop = data[4 + k].to_u64()
+            let pos = boundary(data, table, start, stop, t[i], upper)
+            out[i] = choose(data, table, start, stop, t[i], pos, direction, exact == 1,
+                            duplicates, tolerance)
+        }
+    }
+    1
+}

@@ -1,6 +1,11 @@
 name: Measure
 on:
   workflow_dispatch:
+    inputs:
+      quick:
+        description: Only run fresh snapshots for Windowjoin, pandas and Polars
+        type: boolean
+        default: false
 permissions:
   contents: read
 jobs:
@@ -17,6 +22,7 @@ jobs:
       SHAPE: ${{ matrix.shape }}
       PYTHONPATH: .
       POLARS_MAX_THREADS: 4
+      QUICK: ${{ inputs.quick }}
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -27,8 +33,28 @@ jobs:
           bash scripts/toolchain.sh
           export PATH="$RUNNER_TEMP/blood/bin:$PATH"
           python scripts/build.py
-      - name: Compare all engines on this runner
+          bash scripts/previous.sh
+      - name: Compare fresh snapshots and first queries
         run: |
+          engines="windowjoin pandas polars"
+          if [ "$QUICK" != true ]; then engines="$engines duckdb iceblood"; fi
+          widths="1024"
+          if [ "$N" = 1000000 ]; then widths="1024 1000000"; fi
+          for b in $widths; do
+            PYTHONPATH="$RUNNER_TEMP/previous" python benchmarks/first.py windowjoin "$N" "$SHAPE" "$b" 5
+            for engine in $engines; do
+              python benchmarks/first.py "$engine" "$N" "$SHAPE" "$b" 5
+            done
+          done
+      - name: Compare all engines on this runner
+        if: inputs.quick != true
+        run: |
+          for b in 1024 1000000; do
+            if [ "$N" = 10000000 ] && [ "$b" = 1000000 ]; then continue; fi
+            count=100
+            if [ "$b" = 1000000 ]; then count=1; fi
+            WJ_RESULTS=benchmarks/previous PYTHONPATH="$RUNNER_TEMP/previous" python benchmarks/measure.py windowjoin "$N" "$SHAPE" "$b" "$count"
+          done
           for engine in windowjoin pandas polars duckdb iceblood; do
             python benchmarks/measure.py "$engine" "$N" "$SHAPE" 1024 100
             if [ "$N" = 1000000 ]; then
@@ -38,4 +64,7 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: result-${{ matrix.rows }}-${{ matrix.shape }}
-          path: benchmarks/raw/*-${{ matrix.rows }}-${{ matrix.shape }}-*.json
+          path: |
+            benchmarks/raw/*-${{ matrix.rows }}-${{ matrix.shape }}-*.json
+            benchmarks/previous/*-${{ matrix.rows }}-${{ matrix.shape }}-*.json
+            benchmarks/first/*-${{ matrix.rows }}-${{ matrix.shape }}-*.json
