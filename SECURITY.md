@@ -1,6 +1,6 @@
 # Reporting issues
 
-The latest 0.1.x release is the current maintenance line. Report a suspected
+The latest 0.2.x release is the current maintenance line. Report a suspected
 memory-safety issue privately through
 [GitHub private vulnerability reporting](https://github.com/Bloodstride-Labs/windowjoin/security/advisories/new).
 Include the release, OS, CPU, compiler or wheel, a minimal synthetic sample,

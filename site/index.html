@@ -20,7 +20,7 @@
   <main>
     <section class="wrap hero">
       <div class="copy">
-        <div class="eyebrow"><i></i>Bloodstride Labs <b>/</b> v0.1.0</div>
+        <div class="eyebrow"><i></i>Bloodstride Labs <b>/</b> v0.2.0</div>
         <h1>Index once.<br><em>Query often.</em></h1>
         <p>Find the closest event in each group. Windowjoin turns a fixed time series into a reusable index and returns the original row positions.</p>
         <div class="buttons"><a class="action" href="#install">Get started <span>↓</span></a><a class="action alt" href="#lookup">Try a lookup <span>→</span></a></div>
@@ -56,13 +56,13 @@
     </section>
     <section id="cost" class="wrap panel">
       <div class="eyebrow"><b>02</b> Benchmarks</div>
-      <h2>When does reuse pay?</h2>
-      <p>Compare total time for backward lookups on globally time-sorted data. Each total includes one setup, conversions and the measured batches.</p>
+      <h2>From the first batch.</h2>
+      <p>Compare backward lookups on time-ordered data. Each total includes setup and conversion. Switch to widely spaced group codes to see when the compact index gives way to the general layout.</p>
       <div class="choices">
         <label>Snapshot<select id="rows"><option value="1000000">1M rows</option><option value="10000000" selected>10M rows</option></select></label>
-        <label>Distribution<select id="shape"><option value="uniform">Uniform</option><option value="skew">90% in one group</option></select></label>
+        <label>Distribution<select id="shape"><option value="uniform">Uniform</option><option value="skew">90% in one group</option><option value="wide">Uniform · wide codes</option></select></label>
         <label>Probes per batch<select id="width"><option value="1024">1,024</option><option value="1000000">1,000,000</option></select></label>
-        <label>Batches<select id="batches"><option value="0">1</option><option value="1" selected>10</option><option value="2">100</option></select></label>
+        <label>Measurement<select id="batches"><option value="fresh" selected>First call · 5 trials</option><option value="0">1 warm batch</option><option value="1">10 warm batches</option><option value="2">100 warm batches</option></select></label>
       </div>
       <div id="chart" aria-live="polite"></div>
       <p id="finding"></p>

@@ -13,6 +13,14 @@ pub struct InvalidInput { code: i64 }
 
 /// Build once. Empty validity means all rows are present.
 pub fn build(groups: [i64], times: [i64], valid: [u8], sorted: bool) -> Index fails { InvalidInput } {
+    if groups.len != times.len { fail InvalidInput { code: -1 } }
+    let words = packed_size(groups.len)
+    if !sorted && valid.len == 0 && words != 0 {
+        let data = Vec.filled<i64>(words, 0)
+        if pack(groups, times, mut data) == 2 {
+            return Index { keys: move data, ticks: [], ids: [], count: groups.len }
+        }
+    }
     let keys = Vec.filled<i64>(groups.len, 0)
     let ids = Vec.filled<i64>(groups.len, 0)
     let flag: u32 = if sorted { 1 } else { 0 }
@@ -32,6 +40,9 @@ pub fn search(index: Index, groups: [i64], times: [i64], valid: [u8],
               mut out: [i64]) -> bool {
     let n = index.count
     let flag: u32 = if exact { 1 } else { 0 }
+    if index.ids.is_empty() && n > 0 {
+        return probe(index.keys, groups, times, valid, direction, flag, duplicates, tolerance, mut out) == 1
+    }
     query(index.keys[0..n], index.ticks, index.ids[0..n], groups, times, valid,
           direction, flag, duplicates, tolerance, mut out) == 1
 }

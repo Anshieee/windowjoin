@@ -24,3 +24,35 @@ test "nearest ties, strict runs and full unsigned distance" {
     assert out[0] == 0 && out[1] == 2 && out[2] == 3 && out[3] == -1
     assert gap(std.i64.MAX, std.i64.MIN) == std.u64.MAX
 }
+
+test "page ends and a descending probe after a dense prefix" {
+    let g = Vec.filled<i64>(4096, 0)
+    let t = Vec.filled<i64>(4096, 0)
+    let out = Vec.filled<i64>(4096, 0)
+    let valid: Vec<u8> = []
+    for i in 0..4096u64 {
+        t[i] = 100 + (i / 2).to_i64()
+        if i < 31 { g[i] = 3 }
+        else if i < 63 { g[i] = 1 }
+    }
+    let idx = build(g, t, valid, false)?
+    assert idx.ids.is_empty()
+    assert search(idx, g, t, valid, 0, true, 0, std.u64.MAX, mut out)
+    assert out[0] == 1 && out[30] == 30 && out[31] == 31 && out[62] == 62
+    assert out[63] == 63 && out[4095] == 4095
+    t[1024] = 150
+    assert search(idx, g, t, valid, 1, true, 0, std.u64.MAX, mut out)
+    assert out[1024] == 100 && out[4095] == 4094
+}
+
+test "a failed compact build never returns a partial snapshot" {
+    let g = Vec.filled<i64>(4096, 0)
+    let t = Vec.filled<i64>(4096, 0)
+    let data = Vec.filled<i64>(packed_size(4096), 0)
+    t[18] = std.i64.MAX
+    assert pack(g, t, mut data) == 1
+    t[18] = 0
+    g[4095] = -1
+    assert pack(g, t, mut data) == 1
+    assert pack(g, t, mut data[0..50]) == -1
+}

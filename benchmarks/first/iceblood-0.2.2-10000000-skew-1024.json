@@ -1,0 +1,53 @@
+{
+  "engine": "iceblood",
+  "version": "0.2.2",
+  "rows": 10000000,
+  "shape": "skew",
+  "batch": 1024,
+  "seed": 31415,
+  "run": "52090562893",
+  "revision": "3522b8e9c9f8ca898f030eefab1e346646794bcb",
+  "sample_columns": [
+    "right_conversion_ns",
+    "constructor_ns",
+    "probe_conversion_ns",
+    "first_query_ns"
+  ],
+  "samples": [
+    [
+      636415916,
+      0,
+      1715094,
+      418549803
+    ],
+    [
+      623330565,
+      0,
+      1652426,
+      433078266
+    ],
+    [
+      623292905,
+      0,
+      1926234,
+      417734098
+    ],
+    [
+      625770850,
+      0,
+      1673847,
+      415207960
+    ],
+    [
+      628941440,
+      0,
+      1705498,
+      413086731
+    ]
+  ],
+  "wide_codes": false,
+  "python": "3.12.16",
+  "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+  "logical_cpus": 4,
+  "numpy": "2.5.5"
+}

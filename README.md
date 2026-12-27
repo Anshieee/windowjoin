@@ -15,7 +15,7 @@ symbol or the closest sensor reading for a station. Keep the payload separate
 and gather only what you need. For SQL joins, [Iceblood](https://github.com/nicosuave/iceblood)
 already supports ASOF. See [prior work](docs/PRIOR_ART.md).
 
-## Install 0.1.0
+## Install 0.2.0
 
 Use **64-bit Python 3.10+ and an x86-64-v3 CPU**. The release includes Windows
 x64 and Linux x64 wheels tested on Windows Server 2022 and Ubuntu 24.04.
@@ -24,10 +24,10 @@ Choose the matching command. Packages are distributed via GitHub Releases.
 
 ```sh
 # Windows
-python -m pip install https://github.com/Bloodstride-Labs/windowjoin/releases/download/v0.1.0/windowjoin-0.1.0-py3-none-win_amd64.whl
+python -m pip install https://github.com/Bloodstride-Labs/windowjoin/releases/download/v0.2.0/windowjoin-0.2.0-py3-none-win_amd64.whl
 
 # Linux
-python -m pip install https://github.com/Bloodstride-Labs/windowjoin/releases/download/v0.1.0/windowjoin-0.1.0-py3-none-linux_x86_64.whl
+python -m pip install https://github.com/Bloodstride-Labs/windowjoin/releases/download/v0.2.0/windowjoin-0.2.0-py3-none-linux_x86_64.whl
 ```
 
 NumPy is a dependency. For Arrow use `python -m pip install "pyarrow>=16"`.
@@ -59,30 +59,54 @@ for offset, rows in idx.chunks([7, 3, 7], [15, 9, 41], size=2):
 - An index retains at most 24 bytes per input row in column storage. Share it
   across readers. Size query chunks to bound conversion and output memory.
 
+## What changed in 0.2.0
+
+For time-ordered events with compact group codes, Blood writes the time offset
+and original row position into a single word in a per-group page. The builder
+skips the full row sort and gather. Dense, time-ordered probes can walk each
+group once. If time goes backward in a batch, the remaining rows switch to
+binary search. Each reader owns its cursors.
+
+Use the default constructor with interleaved groups. Check `idx.layout` and
+`idx.nbytes` to see which representation was selected and how much it retains.
+The packed path needs at least 4,096 rows, no validity buffer, nonnegative
+codes below `min(4096, N // 128)` and a time span that fits alongside
+the row ID. Arbitrary signed keys, wider time spans, missing rows, unsorted
+histories and explicit `sorted=True` use the general column layout.
+
 Read the [complete API and native examples](docs/API.md) for sorted inputs,
 timestamp units, overflow, memory bounds and threading.
 
-## When reuse pays
+## First-batch performance
 
-Total milliseconds on **10M globally time-sorted rows, 1,024 uniform groups,
-1,024 probes per backward batch**. Each column includes setup once, input
-conversion and the indicated number of measured warm queries.
+Median total milliseconds across five fresh snapshots, including conversion,
+construction and the first backward query. Both inputs are time-ordered.
+Each row compares all libraries on the same runner. The previous release
+was rerun alongside 0.2.0. Absolute times vary between machines.
 
-| Engine | 1 batch | 10 batches | 100 batches |
-|---|---:|---:|---:|
-| Windowjoin 0.1.0 | 318.19 | **321.27** | **348.63** |
-| pandas 3.1.2 | **76.51** | 797.41 | 7,860.12 |
-| Polars 2.2.0 | 144.33 | 1,302.22 | 13,008.23 |
-| DuckDB 2.0.1 | 695.90 | 6,936.80 | 69,877.45 |
-| Iceblood 0.2.2 | 897.43 | 3,798.13 | 29,817.32 |
+| History / probes | Groups | 0.2.0 | 0.1.0 | pandas | Polars |
+|---|---|---:|---:|---:|---:|
+| 1M / 1,024 | Uniform | **3.09** | 37.15 | 8.94 | 7.11 |
+| 1M / 1,024 | Skew | **4.47** | 15.90 | 13.80 | 17.88 |
+| 1M / 1M | Uniform | **19.45** | 166.97 | 31.92 | 28.34 |
+| 1M / 1M | Skew | **20.53** | 84.11 | 37.68 | 30.15 |
+| 10M / 1,024 | Uniform | **26.69** | 400.00 | 61.28 | 101.22 |
+| 10M / 1,024 | Skew | **35.75** | 322.36 | 60.47 | 182.43 |
 
-Windowjoin's median warm query was 0.297 ms and setup took 317.84 ms.
-It stayed ahead of pandas from batch four in this run. Peak sampled process
-memory was 505.0 MiB versus 366.9 MiB for pandas. On one million uniform probes
-against one million rows, **Polars won** in 29.75 ms versus 140.29 ms for
-Windowjoin. These results depend on input order, batch size, conversion paths
-and hardware. [Protocol and limitations](benchmarks/README.md) ·
-[Full tables](benchmarks/RESULTS.md) · [Raw samples](benchmarks/raw)
+**Group codes matter.** Relabeling the 1M uniform groups with widely spaced
+signed codes kept every expected match but switched Windowjoin to the column
+builder. With 1M probes Polars won in 27.33 ms, pandas took 31.32 ms and
+Windowjoin took 249.84 ms. Account for dictionary encoding if needed.
+
+For 10M uniform rows, the original warm protocol measured **27.39 ms** for
+construction versus 378.27 ms in 0.1.0. Sampled peak RSS fell from 505.3 to
+356.3 MiB. Sparse warm latency was similar at 0.232 versus 0.230 ms.
+For a million uniform probes on 1M rows, the single warm query fell from
+142.63 to 17.68 ms.
+
+[First-call ranges](benchmarks/FIRST.md) · [Release comparison](benchmarks/CHANGES.md) ·
+[1, 10 and 100 batches](benchmarks/RESULTS.md) · [Other match rules](benchmarks/MODES.md) ·
+[Protocol and raw data](benchmarks/README.md)
 
 ## Build and test
 

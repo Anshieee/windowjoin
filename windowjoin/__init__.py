@@ -8,7 +8,7 @@ from time import perf_counter_ns
 import numpy as np
 
 __all__ = ["Index"]
-__version__ = "0.1.0"
+__version__ = "0.2.0"
 _EXT = {"win32": ".dll", "darwin": ".dylib"}.get(sys.platform, ".so")
 _lib = C.CDLL(str(Path(__file__).with_name("_windowjoin" + _EXT)))
 _slice = [C.c_void_p, C.c_size_t]
@@ -18,6 +18,12 @@ _lib.wj_gather.argtypes = _slice * 5
 _lib.wj_gather.restype = C.c_int32
 _lib.wj_query.argtypes = _slice * 6 + [C.c_uint32] * 3 + [C.c_uint64] + _slice
 _lib.wj_query.restype = C.c_int32
+_lib.wj_packed_size.argtypes = [C.c_uint64]
+_lib.wj_packed_size.restype = C.c_uint64
+_lib.wj_pack.argtypes = _slice * 3
+_lib.wj_pack.restype = C.c_int32
+_lib.wj_probe.argtypes = _slice * 4 + [C.c_uint32] * 3 + [C.c_uint64] + _slice
+_lib.wj_probe.restype = C.c_int32
 _ALL = np.empty(0, dtype=np.uint8)
 _MAX = (1 << 64) - 1
 
@@ -60,8 +66,9 @@ def _column(x, timestamp):
         unit, step = np.datetime_data(a.dtype)
         if step != 1 or unit not in ("s", "ms", "us", "ns"):
             raise TypeError("use datetime64[s], [ms], [us] or [ns]")
-        present = ~np.isnat(a)
-        valid = present if valid is None else valid & present
+        missing = np.isnat(a)
+        if missing.any():
+            valid = ~missing if valid is None else valid & ~missing
         a = a.astype("=M8[" + unit + "]", copy=False).view(np.int64)
     if a.size and a.dtype.kind not in "iu":
         raise TypeError("expected integer codes or ticks, use a masked array for nulls")
@@ -96,10 +103,22 @@ class Index:
     def __init__(self, groups, times, *, sorted=False):
         g, t, mask, self._unit = _columns(groups, times)
         self._size = g.size
+        verify = _boolean(sorted)
+        if not verify and not mask.size:
+            words = _lib.wj_packed_size(g.size)
+            if words:
+                # Keep unused page slots deterministic if the object is serialized.
+                data = np.zeros(words, dtype=np.int64)
+                if _check(_lib.wj_pack(*_buffers(g, t, data))) == 2:
+                    data.flags.writeable = False
+                    self._data = (data,)
+                    self._order_ns = 0
+                    return
+                del data
         keys = np.empty_like(g)
         ids = np.empty_like(g)
         start = perf_counter_ns()
-        n = _check(_lib.wj_order(*_buffers(g, t, mask), _boolean(sorted), *_buffers(keys, ids))) - 1
+        n = _check(_lib.wj_order(*_buffers(g, t, mask), verify, *_buffers(keys, ids))) - 1
         self._order_ns = perf_counter_ns() - start
         ticks = np.empty(n, dtype=np.int64)
         keys, ids = keys[:n], ids[:n]
@@ -109,7 +128,12 @@ class Index:
             a.flags.writeable = False
 
     def __len__(self):
-        return self._data[0].size
+        return self._size if len(self._data) == 1 else self._data[0].size
+
+    @property
+    def layout(self):
+        """Storage layout selected at construction, 'packed' or 'columns'."""
+        return "packed" if len(self._data) == 1 else "columns"
 
     @property
     def unit(self):
@@ -119,11 +143,13 @@ class Index:
     @property
     def nbytes(self):
         """Bytes retained by native columns, excluding array headers."""
+        if len(self._data) == 1:
+            return self._data[0].nbytes
         return 16 * self._size + 8 * len(self)
 
     @property
     def order_ns(self):
-        """Validation and stable ordering time within the constructor."""
+        """Separate ordering time in nanoseconds. Zero for a fused build."""
         return self._order_ns
 
     def query(self, groups, times, *, direction="backward", allow_exact_matches=True,
@@ -143,8 +169,8 @@ class Index:
         if unit != self._unit:
             raise TypeError(f"expected timestamp unit {self._unit!r}, got {unit!r}")
         out = np.empty_like(g)
-        _check(_lib.wj_query(*_buffers(*self._data, g, t, valid), d, exact, dup, limit,
-                             *_buffers(out)))
+        run = _lib.wj_probe if len(self._data) == 1 else _lib.wj_query
+        _check(run(*_buffers(*self._data, g, t, valid), d, exact, dup, limit, *_buffers(out)))
         return out
 
     def query_arrow(self, groups, times, **options):

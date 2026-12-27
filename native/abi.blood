@@ -1,5 +1,19 @@
 namespace windowjoin
 
+@export("wj_packed_size")
+pub fn export_packed_size(n: u64) -> u64 { packed_size(n) }
+
+@export("wj_pack")
+pub fn export_pack(g: [i64], t: [i64], mut data: [i64]) -> i32 {
+    pack(g, t, mut data)
+}
+
+@export("wj_probe")
+pub fn export_probe(data: [i64], g: [i64], t: [i64], valid: [u8], direction: u32,
+                    exact: u32, duplicates: u32, tolerance: u64, mut out: [i64]) -> i32 {
+    probe(data, g, t, valid, direction, exact, duplicates, tolerance, mut out)
+}
+
 @export("wj_order")
 pub fn export_order(g: [i64], t: [i64], valid: [u8], sorted: u32,
                     mut keys: [i64], mut ids: [i64]) -> i64 {

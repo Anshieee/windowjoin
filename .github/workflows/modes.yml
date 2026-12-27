@@ -22,8 +22,12 @@ jobs:
           bash scripts/toolchain.sh
           export PATH="$RUNNER_TEMP/blood/bin:$PATH"
           python scripts/build.py
+          bash scripts/previous.sh
+          WJ_MODES=benchmarks/previous PYTHONPATH="$RUNNER_TEMP/previous" python benchmarks/modes.py ${{ matrix.n }}
           python benchmarks/modes.py ${{ matrix.n }}
       - uses: actions/upload-artifact@v7
         with:
           name: modes-${{ matrix.n }}
-          path: benchmarks/modes-${{ matrix.n }}.json
+          path: |
+            benchmarks/modes-${{ matrix.n }}.json
+            benchmarks/previous/modes-${{ matrix.n }}.json
