@@ -70,5 +70,17 @@ for (const [station,events] of demo.stations.entries()) {
     assert.equal(demo.find(station,t,0,true,100),hits.at(-1)?.i??-1)
   }
 }
+const stream=shuffledSnapshot(e,true)
+for(const [station,events] of stream.stations.entries()) {
+  for(let t=0;t<=100;t++) {
+    for(const exact of [false,true]) {
+      const before=events.filter(x=>x.t<t || (exact && x.t===t)).at(-1)
+      const after=events.find(x=>x.t>t || (exact && x.t===t))
+      const nearest=!after || (before && t-before.t<=after.t-t) ? before : after
+      for(const [d,hit] of [before,after,nearest].entries())
+        assert.equal(stream.find(station,t,d,exact,100),hit?.i??-1)
+    }
+  }
+}
 assert.equal(query(1,6,0,true,0),3)
 console.log("Browser kernel passed", process.argv[2])

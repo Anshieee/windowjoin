@@ -218,4 +218,7 @@ test "stream heads span empty blocks and report the last row of ties" {
     let all = Vec.filled<i64>(n, -1)
     assert search(idx, g, t, valid, 0, true, 0, std.u64.MAX, mut all)
     assert all[65536] == 65537 && all[n - 1] == 524300
+    let parallel = provide { std.tasks.PoolTasks } { build_parallel(g, t, valid, false)? }
+    assert parallel.keys.len() == idx.keys.len()
+    for j in 0..idx.keys.len() { assert parallel.keys[j] == idx.keys[j] }
 }

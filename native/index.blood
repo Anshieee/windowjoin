@@ -25,6 +25,28 @@ pub fn build(groups: [i64], times: [i64], valid: [u8], sorted: bool) -> Index fa
             }
         }
     }
+    build_columns(groups, times, valid, sorted)?
+}
+
+/// Build a snapshot with up to four disjoint tasks for random visits.
+/// The resulting Index is queried exactly like one returned by build.
+pub fn build_parallel(groups: [i64], times: [i64], valid: [u8], sorted: bool) -> Index
+    needs { std.tasks.Tasks } fails { InvalidInput } {
+    if groups.len != times.len { fail InvalidInput { code: -1 } }
+    if !sorted && valid.len == 0 {
+        for size in [packed_size(groups.len), extended_size(groups.len)] {
+            if size != 0 {
+                let data = Vec.filled<i64>(size, 0)
+                if pack_parallel(groups, times, mut data) == 2 {
+                    return Index { keys: move data, ticks: [], ids: [], count: groups.len }
+                }
+            }
+        }
+    }
+    build_columns(groups, times, valid, sorted)?
+}
+
+priv fn build_columns(groups: [i64], times: [i64], valid: [u8], sorted: bool) -> Index fails { InvalidInput } {
     let keys = Vec.filled<i64>(groups.len, 0)
     let ids = Vec.filled<i64>(groups.len, 0)
     let flag: u32 = if sorted { 1 } else { 0 }

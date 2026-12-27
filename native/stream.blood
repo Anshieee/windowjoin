@@ -1,5 +1,15 @@
 namespace windowjoin
 
+/// Like pack, using the caller's task provider for the stream build.
+pub fn pack_parallel(g: [i64], t: [i64], mut data: [i64]) -> i32 needs { std.tasks.Tasks } {
+    if g.len != t.len { return -1 }
+    if g.len >= 524288 && data.len > 0 && data.len == extended_size(g.len) {
+        if parallel_stream(g, t, mut data) { return 2 }
+        return pack_pages(g, t, true, mut data)
+    }
+    pack(g, t, mut data)
+}
+
 // Chronological blocks are independent of visit counts. Each record stores
 // a 31-bit tick delta, a 16-bit dense group and a 16-bit link to the preceding
 // visit within its block. The first visit links to itself. Each checkpoint
@@ -20,24 +30,30 @@ priv fn stream_size(n: u64) -> u64 {
 // capacity invalidates the candidate when the records are checked.
 priv fn discover(g: [i64], mut data: [i64]) -> u64 {
     let labels = Vec.filled<i64>(STREAM_WIDTH, 0)
-    let table = Vec.filled<u64>(2 * STREAM_WIDTH, 0)
+    let table = Vec.filled<i64>(2 * STREAM_WIDTH, 0)
     let count: u64 = 0
+    let have_zero = false
     for i in 0..g.len {
         let key = g[i]
-        let home = bucket(key, 2 * STREAM_WIDTH - 1)
-        let slot = home
-        let steps: u64 = 0
-        while table[slot] != 0 && labels[table[slot] - 1] != key {
-            steps += 1
-            if steps == 64 { return 0 }
-            slot = (slot + 1) & (2 * STREAM_WIDTH - 1)
+        // Store full keys so a repeated visit is a single table read. Zero
+        // is represented by its own occupancy flag, not lost as an empty slot.
+        if key == 0 {
+            if have_zero { continue }
+            have_zero = true
+        } else {
+            let slot = bucket(key, 2 * STREAM_WIDTH - 1)
+            let steps: u64 = 0
+            while table[slot] != 0 && table[slot] != key {
+                steps += 1
+                if steps == 64 { return 0 }
+                slot = (slot + 1) & (2 * STREAM_WIDTH - 1)
+            }
+            if table[slot] == key { continue }
+            table[slot] = key
         }
-        if table[slot] == 0 {
-            labels[count] = key
-            count += 1
-            table[slot] = count
-            if count == STREAM_WIDTH { break }
-        }
+        labels[count] = key
+        count += 1
+        if count == STREAM_WIDTH { break }
     }
     if count < STREAM_BUCKETS { return 0 }
     directory(labels, STREAM_WIDTH, mut data)
@@ -66,7 +82,7 @@ priv fn build_part(dict: [i64], g: [i64], t: [i64], p: u64, first_row: u64, mut 
     let heads = Vec.filled<u64>(STREAM_WIDTH, 0)
     for b in 0..blocks {
         let block = b * STREAM_STRIDE
-        let records = block + 1 + STREAM_BUCKETS - b * STREAM_WIDTH
+        let records = block + 1 + STREAM_BUCKETS
         let local = b * STREAM_WIDTH
         let first = first_row + local
         let stop = std.num.min(n, first + STREAM_WIDTH)
@@ -91,10 +107,10 @@ priv fn build_part(dict: [i64], g: [i64], t: [i64], p: u64, first_row: u64, mut 
             let w2 = link_visit(mut heads, d, first, k + 2, t[i + 2] - base)
             let w3 = link_visit(mut heads, e, first, k + 3, t[i + 3] - base)
             if (w0 | w1 | w2 | w3) < 0 { return false }
-            data[records + (i - first_row)] = w0
-            data[records + (i - first_row) + 1] = w1
-            data[records + (i - first_row) + 2] = w2
-            data[records + (i - first_row) + 3] = w3
+            data[records + k] = w0
+            data[records + k + 1] = w1
+            data[records + k + 2] = w2
+            data[records + k + 3] = w3
             last = t[i + 3]
             i += 4
         }
@@ -103,7 +119,7 @@ priv fn build_part(dict: [i64], g: [i64], t: [i64], p: u64, first_row: u64, mut 
             if id >= p || dict[groups + id] != g[i] || t[i] < last || t[i] > t[stop - 1] { return false }
             let word = link_visit(mut heads, id, first, i - first, t[i] - base)
             if word < 0 { return false }
-            data[records + (i - first_row)] = word
+            data[records + (i - first)] = word
             last = t[i]
             i += 1
         }
