@@ -1,0 +1,7 @@
+numpy==2.5.5
+pandas==3.1.2
+polars==2.2.0
+duckdb==2.0.1
+iceblood==0.2.2
+pyarrow==27.0.0
+psutil==7.2.2
