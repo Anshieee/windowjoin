@@ -16,7 +16,10 @@ N, B, K = int(SIZE), int(WIDTH), int(COUNT)
 SKEW = SHAPE == "skew"
 SEED = 31415
 KEYS = os.getenv("WJ_KEYS", "compact")
-if KEYS not in ("compact", "wide", "irregular"):
+CARDINALITY = 65536 if KEYS == "many" else 1024
+if KEYS == "many" and SKEW:
+    raise ValueError("The high-cardinality control uses uniform groups")
+if KEYS not in ("compact", "wide", "irregular", "many"):
     raise ValueError(KEYS)
 if KEYS == "irregular":
     labels = np.random.default_rng(61073).integers(-(2**63), 2**63, 1024, dtype=np.int64)
@@ -27,7 +30,7 @@ if KEYS == "irregular":
 def relabel(codes):
     # Apply the same injective change to both inputs outside conversion.
     # The oracle uses the original codes. Any internal mapping is timed.
-    if KEYS == "wide":
+    if KEYS in ("wide", "many"):
         return codes * 104729 - 1000001
     if KEYS == "irregular":
         return labels[codes]
@@ -42,7 +45,7 @@ ORDER BY probes.qid"""
 def groups(i):
     if SKEW:
         return np.where(i % 10 == 9, (i // 10) % 1023 + 1, 0)
-    return i % 1024
+    return i % CARDINALITY
 
 
 def batch(k):
@@ -55,7 +58,7 @@ def batch(k):
         first = (g - 1) * 10 + 9
         hit = np.where(g == 0, i - (i % 10 == 9), i - (i - first) % 10230)
     else:
-        hit = i - (i - g) % 1024
+        hit = i - (i - g) % CARDINALITY
     return dict(t=t, g=relabel(g), qid=np.arange(B, dtype=np.int64)), np.maximum(hit, -1)
 
 

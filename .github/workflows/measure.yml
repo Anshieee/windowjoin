@@ -47,7 +47,9 @@ jobs:
               python benchmarks/first.py "$engine" "$N" "$SHAPE" "$b" 5
             done
           done
-          for keys in wide irregular; do
+          labels="wide irregular"
+          if [ "$SHAPE" = uniform ] && [ "$QUICK" != true ]; then labels="$labels many"; fi
+          for keys in $labels; do
             export WJ_KEYS="$keys"
             for b in $widths; do
               PYTHONPATH="$RUNNER_TEMP/previous" python benchmarks/first.py windowjoin "$N" "$SHAPE" "$b" 5

@@ -15,11 +15,16 @@ def main():
     x, expected = m.batch(0)
     convert, build, run = m.configure()
 
+    layout = None
+    retained = None
+
     def measure_once():
+        nonlocal layout, retained
         h, rc = m.timed(convert, right)
         creation = 0
         if build:
             h, creation = m.timed(build, h)
+            layout, retained = h.layout, h.nbytes
         q, lc = m.timed(convert, x)
         got, elapsed = m.timed(run, h, q)
         np.testing.assert_array_equal(got, expected)
@@ -41,7 +46,8 @@ def main():
                     seed=m.SEED, run=os.getenv("GITHUB_RUN_ID"), revision=os.getenv("GITHUB_SHA"),
                     sample_columns=["right_conversion_ns", "constructor_ns", "probe_conversion_ns",
                                     "first_query_ns"], samples=samples)
-    metadata.update(keys=m.KEYS, python=m.platform.python_version(), platform=m.platform.platform(),
+    metadata.update(keys=m.KEYS, groups=m.CARDINALITY, layout=layout, retained_bytes=retained,
+                    python=m.platform.python_version(), platform=m.platform.platform(),
                     logical_cpus=os.cpu_count(), numpy=np.__version__)
     prefix = "" if m.KEYS == "compact" else m.KEYS + "-"
     path = Path(os.getenv("WJ_FIRST", "benchmarks/first")) / f"{prefix}{m.ENGINE}-{release}-{m.N}-{m.SHAPE}-{m.B}.json"
