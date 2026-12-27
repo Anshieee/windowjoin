@@ -72,7 +72,8 @@ pub fn packed_size(n: u64) -> u64 {
     if n < 4096 || n > 4294967295 { return 0 }
     let groups = capacity(n)
     let pages = (n + 31) / 32 + groups
-    align_page(5 + groups + pages) + pages * 32 + 2 * slots(groups)
+    let ordinary = align_page(5 + groups + pages) + pages * 32 + 2 * slots(groups)
+    std.num.max(ordinary, n + 3 + 2 * slots(round_limit(n)))
 }
 
 priv fn row_bits(n: u64) -> i64 {
@@ -91,6 +92,7 @@ pub fn pack(g: [i64], t: [i64], mut data: [i64]) -> i32 {
     let n = g.len
     if n != t.len || data.len != packed_size(n) { return -1 }
     if data.len == 0 { return 1 }
+    if schedule(g, t, mut data) { return 2 }
     let bits = row_bits(n)
     let base = t[0]
     let span = t[n - 1].wrapping_sub(base)
@@ -298,9 +300,13 @@ priv fn sweep(data: [i64], cap: u64, g: [i64], t: [i64], direction: u32, exact: 
 /// Query an immutable buffer returned by a successful pack call.
 pub fn probe(data: [i64], g: [i64], t: [i64], valid: [u8], direction: u32,
              exact: u32, duplicates: u32, tolerance: u64, mut out: [i64]) -> i32 {
-    if data.len < 4 || data[0] < 4096 || data.len != packed_size(data[0].to_u64()) ||
-       g.len != t.len || out.len != g.len || (valid.len != 0 && valid.len != g.len) ||
+    if data.len < 4 || g.len != t.len || out.len != g.len ||
+       (valid.len != 0 && valid.len != g.len) ||
        direction > 2 || exact > 1 || duplicates > 2 { return -1 }
+    if data[0] < 0 {
+        return scheduled_probe(data, g, t, valid, direction, exact, duplicates, tolerance, mut out)
+    }
+    if data[0] < 4096 || data.len != packed_size(data[0].to_u64()) { return -1 }
     let n = data[0].to_u64()
     let cap = capacity(n)
     let table = 5 + cap

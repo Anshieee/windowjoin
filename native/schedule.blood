@@ -1,0 +1,169 @@
+namespace windowjoin
+
+// A time-ordered panel often visits each station once per round. In that
+// case all positions of one group are phase + k * period, even when time
+// spacing is irregular or the last round is partial.
+priv fn round_limit(n: u64) -> u64 {
+    if n < 65536 { return 0 }
+    let limit: u64 = 8192
+    while limit < 65536 && limit * 16 <= n { limit *= 2 }
+    limit
+}
+
+// Build the phase dictionary only after the entire schedule is verified.
+// Header: negative length, period, lookup mode, then original time values.
+// Mode zero uses group IDs directly, negative uses low-bit slots, positive
+// uses the same bounded dictionary as the general packed index.
+priv fn schedule(g: [i64], t: [i64], mut data: [i64]) -> bool {
+    let n = g.len
+    let limit = round_limit(n)
+    if limit == 0 || t[0] > t[n - 1] { return false }
+    let period: u64 = 1
+    while period <= limit && g[period] != g[0] { period += 1 }
+    if period > limit || g[n - 1] != g[(n - 1) % period] { return false }
+    // The negative marker is written only on success.
+    let last = t[0]
+    let direct = true
+    for i in 0..period {
+        if t[i] < last { return false }
+        if g[i] != i.to_i64() { direct = false }
+        data[3 + i] = t[i]
+        last = t[i]
+    }
+    for i in period..n {
+        if g[i] != g[i - period] || t[i] < last { return false }
+        data[3 + i] = t[i]
+        last = t[i]
+    }
+    data[1] = period.to_i64()
+    data[2] = 0
+    if !direct {
+        let size = slots(period)
+        let start = data.len - size * 2
+        for j in start..data.len { data[j] = 0 }
+        let low = for i in 0..period {
+            let key = g[i]
+            let a = start + 2 * (key & (size - 1).to_i64()).to_u64()
+            if data[a + 1] != 0 { break false }
+            data[a] = key
+            data[a + 1] = i.to_i64() + 1
+        } else { true }
+        if low {
+            data[2] = -size.to_i64()
+        } else {
+            for j in start..data.len { data[j] = 0 }
+            for i in 0..period {
+                let a = locate(data, g[i], size - 1)
+                // Repeated keys within a round invalidate the representation.
+                if a == data.len || data[a + 1] != 0 { return false }
+                data[a] = g[i]
+                data[a + 1] = i.to_i64() + 1
+            }
+            data[2] = (size - 1).to_i64()
+        }
+    }
+    data[0] = -n.to_i64()
+    true
+}
+
+@inline(always)
+priv fn phase(data: [i64], key: i64, mode: i64) -> i64 {
+    if mode >= 0 { return group_id(data, key, mode) }
+    let size = -mode
+    let a = data.len - 2 * size.to_u64() + 2 * (key & (size - 1)).to_u64()
+    if data[a] == key { data[a + 1] - 1 } else { -1 }
+}
+
+// Return the next occurrence of this group at or after the global boundary.
+@inline(always)
+priv fn align_group(pos: u64, offset: u64, period: u64) -> u64 {
+    let distance = pos + period - 1 - offset
+    if (period & (period - 1)) == 0 {
+        (distance & ~(period - 1)) + offset
+    } else {
+        distance - distance % period + offset
+    }
+}
+
+priv fn time_bound(times: [i64], time: i64, upper: bool) -> u64 {
+    let lo: u64 = 0
+    let hi = times.len
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2
+        if times[mid] < time || (upper && times[mid] == time) { lo = mid + 1 }
+        else { hi = mid }
+    }
+    lo
+}
+
+priv fn round_pick(times: [i64], period: u64, offset: u64, pos: u64, time: i64,
+                   direction: u32, exact: bool, duplicates: u32, tolerance: u64) -> i64 {
+    let n = times.len
+    let right = align_group(pos, offset, period)
+    let chosen = n
+    let limit = tolerance
+    if direction != 1 && right >= period {
+        let d = gap(time, times[right - period])
+        if d <= limit {
+            chosen = right - period
+            limit = d
+        }
+    }
+    if direction == 2 && !exact && right < n && times[right] == time {
+        right = align_group(time_bound(times, time, true), offset, period)
+    }
+    if direction != 0 && right < n {
+        let d = gap(times[right], time)
+        if d < limit || (chosen == n && d == limit) { chosen = right }
+    }
+    if chosen == n { return -1 }
+    let hit = times[chosen]
+    if duplicates == 1 && chosen >= period && times[chosen - period] == hit {
+        chosen = align_group(time_bound(times, hit, false), offset, period)
+    }
+    if duplicates == 2 && chosen + period < n && times[chosen + period] == hit {
+        chosen = align_group(time_bound(times, hit, true), offset, period) - period
+    }
+    chosen.to_i64()
+}
+
+priv fn scheduled_probe(data: [i64], g: [i64], t: [i64], valid: [u8], direction: u32,
+                       exact: u32, duplicates: u32, tolerance: u64, mut out: [i64]) -> i32 {
+    if data[0] < -4294967295 || data[1] < 1 { return -1 }
+    let n = (-data[0]).to_u64()
+    let period = data[1].to_u64()
+    if data.len != packed_size(n) || period > round_limit(n) { return -1 }
+    let mode = data[2]
+    if mode != 0 && mode != -slots(period).to_i64() && mode != slots(period).to_i64() - 1 { return -1 }
+    let times = data[3..(3 + n)]
+    let upper = if direction == 1 { exact == 0 } else { exact == 1 }
+    let scan = g.len >= n / 8 && t[0] <= t[t.len - 1]
+    let last = std.i64.MIN
+    let pos: u64 = 0
+    for i in 0..g.len {
+        let id = phase(data, g[i], mode)
+        if id < 0 || id >= data[1] || (valid.len != 0 && valid[i] == 0) {
+            out[i] = -1
+        } else {
+            let time = t[i]
+            if time < last { scan = false }
+            last = time
+            if scan {
+                while pos < n && (times[pos] < time || (upper && times[pos] == time)) {
+                    pos += 1
+                }
+            } else {
+                pos = time_bound(times, time, upper)
+            }
+            let offset = id.to_u64()
+            if direction == 0 && duplicates != 1 && tolerance == std.u64.MAX {
+                let next = align_group(pos, offset, period)
+                out[i] = if next >= period { (next - period).to_i64() } else { -1 }
+            } else {
+                out[i] = round_pick(times, period, offset, pos, time, direction,
+                                    exact == 1, duplicates, tolerance)
+            }
+        }
+    }
+    1
+}
