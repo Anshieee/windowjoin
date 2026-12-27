@@ -38,7 +38,7 @@ with zipfile.ZipFile(target / f"{base}-blood.zip", "w", zipfile.ZIP_DEFLATED) as
         files.write(root / name, name)
 
 with zipfile.ZipFile(target / f"{base}-site.zip", "w", zipfile.ZIP_DEFLATED) as files:
-    for name in ("index.html", "style.css", "main.mjs", "kernel.mjs", "sculpture.mjs",
+    for name in ("index.html", "github-stars.js", "style.css", "main.mjs", "kernel.mjs", "sculpture.mjs",
                  "windowjoin.wasm", "logo.svg", "results.json"):
         files.write(root / "site" / name, name)
     config = json.loads((root / "vercel.json").read_text())
