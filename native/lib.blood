@@ -46,7 +46,6 @@ priv fn radix(key: [i64], varying: i64, mut ids: [i64], mut tmp: [i64], n: u64) 
 
 /// Compute stable positions. Returns one plus the valid count, -1 on bad
 /// dimensions or -2 on a false sorted assertion. Zero denotes an ABI trap.
-
 pub fn order(g: [i64], t: [i64], valid: [u8], sorted: u32,
              mut keys: [i64], mut ids: [i64]) -> i64 {
     if g.len != t.len || keys.len != g.len ||
@@ -82,7 +81,6 @@ pub fn order(g: [i64], t: [i64], valid: [u8], sorted: u32,
 }
 
 /// Materialize contiguous columns for the prefix returned by wj_order.
-
 pub fn gather(g: [i64], t: [i64], ids: [i64], mut keys: [i64], mut ticks: [i64]) -> i32 {
     if g.len != t.len || keys.len != ids.len || ticks.len != ids.len { return -1 }
     for j in 0..ids.len {
@@ -153,7 +151,6 @@ priv fn lookup(keys: [i64], ticks: [i64], ids: [i64], group: i64, time: i64,
 
 /// Query an immutable valid prefix. Directions are backward, forward and
 /// nearest (0..2). Duplicate policies are directional, first and last (0..2).
-
 pub fn query(keys: [i64], ticks: [i64], ids: [i64], g: [i64], t: [i64],
              valid: [u8], direction: u32, exact: u32, duplicates: u32,
              tolerance: u64, mut out: [i64]) -> i32 {
