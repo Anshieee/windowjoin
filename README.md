@@ -119,6 +119,18 @@ Use the same hardware and visit distribution when comparing results.
 [1, 10 and 100 batches](benchmarks/RESULTS.md) · [Other match rules](benchmarks/MODES.md) ·
 [Protocol and raw data](benchmarks/README.md)
 
+### Compare with DuckDB and Iceblood
+
+The [interactive chart](https://windowjoin.vercel.app/#cost) includes pandas and Polars for every visit pattern. DuckDB and Iceblood also ran on 1,024 compact codes. Their results below apply only to that key layout. Each row is the median first-call total in milliseconds over five fresh snapshots.
+
+| History / probes | Windowjoin 0.6.0 | pandas | Polars | DuckDB | Iceblood | Windowjoin 0.5.0 |
+| --- | ---: | ---: | ---: | ---: | ---: | ---: |
+| 1M / 1,024 · uniform | 1.454 | 10.253 | 8.449 | 72.146 | 93.571 | 1.476 |
+| 1M / 1M · uniform | 8.661 | 33.735 | 28.068 | 201.492 | 202.307 | 7.262 |
+| 10M / 1,024 · uniform | 12.056 | 59.454 | 106.217 | 528.509 | 731.901 | 12.157 |
+
+[Full first-call measurements](benchmarks/FIRST.md) · [Protocol](benchmarks/README.md)
+
 ## Build and test
 
 Install [Blood 0.0.25](https://github.com/anomalyco/blood/releases/tag/v0.0.25)

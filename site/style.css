@@ -169,3 +169,7 @@ a.github-star .star-count[hidden] { display:none; }
 }
 
 a.github-star .star-extra{font:inherit;color:inherit;letter-spacing:normal;margin-left:-4px}
+
+.coverage{padding:14px 18px;border:1px solid var(--line);border-radius:10px;line-height:1.6;color:#e7d5d3;margin:14px 0}
+#useCompact{display:inline;padding:4px 0;color:#ff907b;font:inherit;font-weight:600;background:none;border:0;text-decoration:underline;text-underline-offset:4px;cursor:pointer}
+#useCompact[hidden]{display:none}
