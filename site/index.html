@@ -20,7 +20,7 @@
   <main>
     <section class="wrap hero">
       <div class="copy">
-        <div class="eyebrow"><i></i>Bloodstride Labs <b>/</b> v0.3.0</div>
+        <div class="eyebrow"><i></i>Bloodstride Labs <b>/</b> v0.4.0</div>
         <h1>Index once.<br><em>Query often.</em></h1>
         <p>Find the closest event in each group. Windowjoin turns a fixed time series into a reusable index and returns the original row positions.</p>
         <div class="buttons"><a class="action" href="#install">Get started <span>↓</span></a><a class="action alt" href="#lookup">Try a lookup <span>→</span></a></div>
@@ -56,15 +56,20 @@
     </section>
     <section id="cost" class="wrap panel">
       <div class="eyebrow"><b>02</b> Benchmarks</div>
-      <h2>Do the group IDs matter?</h2>
-      <p>Compare backward lookups on time-ordered events. Switch between compact, widely spaced and irregular signed IDs without changing the matches. Each total includes conversion and index construction.</p>
+      <h2>What changes at 65,536 groups?</h2>
+      <p>Compare a fixed station order with visits shuffled each round. The shuffled case also uses irregular 64-bit IDs. Each total includes conversion, construction and the selected backward queries.</p>
       <div class="choices">
         <label>Snapshot<select id="rows"><option value="1000000">1M rows</option><option value="10000000" selected>10M rows</option></select></label>
-        <label>Group IDs<select id="codes"><option value="wide">Wide signed</option><option value="compact">Compact</option><option value="irregular">Irregular int64</option><option value="many">65,536 groups</option></select></label>
+        <label>Group IDs<select id="codes"><option value="many">65,536 fixed</option><option value="shuffled">65,536 shuffled</option><option value="irregular">Irregular int64</option><option value="wide">Wide signed</option><option value="compact">Compact</option></select></label>
         <label>Distribution<select id="shape"><option value="uniform">Uniform</option><option value="skew">90% in one group</option></select></label>
         <label>Probes per batch<select id="width"><option value="1024">1,024</option><option value="1000000">1,000,000</option></select></label>
         <label>Measurement<select id="batches"><option value="fresh" selected>First call · 5 trials</option><option value="0">1 warm batch</option><option value="1">10 warm batches</option><option value="2">100 warm batches</option></select></label>
       </div>
+      <dl class="metrics">
+        <div><dt>Windowjoin total</dt><dd id="total">…</dd></div>
+        <div><dt>Compared with 0.3.0</dt><dd id="change">…</dd></div>
+        <div><dt>Retained index</dt><dd id="memory">…</dd></div>
+      </dl>
       <p id="layout"></p>
       <div id="chart" aria-live="polite"></div>
       <p id="finding"></p>

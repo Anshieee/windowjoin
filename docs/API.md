@@ -1,4 +1,4 @@
-# Windowjoin 0.3.0 API
+# Windowjoin 0.4.0 API
 
 ## Prepare a snapshot
 
@@ -34,7 +34,8 @@ snapshot. Keep the payload and IDs consistent with that snapshot.
   rows and raises `ValueError` on the first invalid ordering detected by the scan.
   Globally time-sorted, interleaved groups should use the default.
 - `len(index)` counts valid rows. `index.nbytes` reports retained column buffers.
-  `index.layout` reports `"packed"` or `"columns"`. `index.order_ns` measures
+  `index.layout` reports `"packed"` or `"columns"`. `index.strategy` gives the
+  specific storage method. `index.order_ns` measures
   the separate native ordering call. A packed build fuses validation and
   materialization, so this property is zero. Time the entire constructor to
   compare costs across layouts.
@@ -111,60 +112,81 @@ call `query_arrow(batch.column(0), batch.column(1))` per batch.
 
 ### Packed chronological snapshots
 
-The default builder can pack a snapshot when **all** of these conditions hold.
+Use the default constructor with a globally nondecreasing time column.
+The builder tries packed storage for 4,096 through 2³²−1 rows with no
+validity buffer. Masked arrays use columns even if their mask is all false.
+The key range never determines the allocation size. Signed int64 endpoints
+and zero are valid keys. Inspect `index.strategy` to see which path succeeded.
 
-- N is between 4,096 and 2³²−1 rows inclusive. There is no validity buffer
-  and timestamps are globally nondecreasing. Masked arrays request the
-  general path even if all mask bits are false.
-- There are at most `C = min(4096, floor(N / 128))` distinct groups. Keys
-  can be any signed int64 values. The dictionary must also satisfy the
-  bounded collision rule below. You can supply signed IDs directly, with
-  no dense recoding step. If you already have categorical codes, keep the
-  same dictionary on both sides.
-- With `b = ceil(log2(N))`, the last tick minus the first fits in
-  `63 − b` bits. The check uses differences from the first tick, so an
-  epoch far from zero is fine. At 10M rows the maximum span is 549,755,813,887
-  ticks, about 550 seconds at nanosecond resolution. **No rounding occurs.**
+| Strategy | Eligible history | Lookup |
+|---|---|---|
+| `schedule` | Repeated, verified order of unique groups, with an optional partial final round | Original tick array plus one position per group within a round |
+| `pages` | Up to C = min(4,096, floor(N/128)) groups | 32 events per page |
+| `extended` | Up to L groups for N ≥ 65,536 after the standard allocation declines | 8 events per page |
+| `columns` | All other inputs, including `sorted=True` | Three stable ordered columns |
 
-Blood appends each event to the next free slot of a 32-word group page.
-Each word combines a time offset and an original position. A directory orders
-the pages per group. This preserves stable duplicate order and avoids a full
-row permutation and gather. The builder selects among three ways of locating
-a group. Each produces the same immutable packed layout.
+For N ≥ 65,536, L is the largest power of two no greater than
+`min(65536, floor(N/8))`. It reaches 65,536 at 524,288 rows. Below
+65,536 rows there is no schedule or extended-page attempt.
 
-1. Codes from zero through C−1 directly select their cursor.
-2. Wider codes can select slots using their low bits. The slot count is the
-   largest power of two no greater than C. Each occupied slot stores its full
-   signed key. If different keys select the same slot during the build,
-   the builder restarts with the dictionary. Unknown probe keys never match
-   through a shared low-bit pattern.
-3. The dictionary uses open addressing and checks the entire key. Each slot
-   stores a key and a one-based tag, so zero, −1 and both int64 endpoints
-   are usable as keys. The table contains S slots, the smallest power of two
-   at least 2C. Insertion examines at most 64 consecutive slots, wrapping at
-   the end. If this limit or the group count is exceeded, the general column
-   builder takes over. A probe missing from a successfully built dictionary
-   returns a miss.
+#### Verified schedules
 
-Construction can restart after a late wide key or collision. At most three
-linear packing attempts precede any general build. There is no allocation
-proportional to the numeric key range. With `P = ceil(N / 32) + C`, each packed
-snapshot reserves `8 × (round_up(5 + C + P, 32) + 32P + 2S)` bytes. The
-dictionary reservation is at most 128 KiB, including on the direct path.
-Temporary cursor and page-owner arrays use 8(C + P) bytes. Rebuild packed
-buffers from source when upgrading. Their contents are private to the
-library version.
+For an ordered panel of sensors, a round can visit the same groups in
+the same order each time. The first recurrence of the first key gives a
+candidate period P. Blood checks that P ≤ L, the first P keys are unique,
+every later key equals the key P rows earlier, and every time is at least
+the preceding time. Unequal time gaps, repeated ticks and partial last
+rounds are valid. One mismatch rejects this representation. The constructor
+then tries the page paths. No sampling or caller assertion enables the shortcut.
 
-Independent probes binary-search only their group. At least `floor(N / 8)`
-unmasked probes with nondecreasing endpoint times enable a sweep. Each call
-allocates its own C cursors (at most 32 KiB). For wide keys the output
-buffer temporarily holds the resolved group positions. No additional
-probe-sized mapping array is needed. The first decrease switches
-the remainder to independent searches. The common ordered backward case
-takes O(N + B + C) time for B probes. Strict nearest and explicit duplicate
-overrides can require additional binary searches. Narrow ranges late in
-the snapshot can pay to advance past earlier events. Chunk size determines
-the path independently for each call.
+A group first seen at position j occurs at j, j+P, j+2P and so on. A sparse
+probe binary-searches this subsequence. For dense probes, a single chronological
+cursor finds the eligibility boundary. Blood checks up to four ticks together
+and aligns the boundary to the requested group. A decrease in probe time
+returns the remaining eligible probes to independent searches. Strict nearest
+and duplicate overrides can require extra searches. The snapshot stores
+the original int64 times, so the full timestamp range is supported here.
+
+#### Page indexes
+
+Each group owns a sequence of pages. Eight-row pages reduce unused space
+when many groups have short histories. Each word in a page combines an
+original position and a time offset. With `b = ceil(log2(N))`, the span
+from first to last time must fit in `63 − b` bits. At 10M rows that is
+549,755,813,887 ticks, about 550 seconds at nanosecond resolution. A wider
+span selects the column path if the schedule did not qualify. No rounding
+occurs.
+
+Groups with small codes use direct addressing. For other keys, the builder
+tries a low-bit projection and checks the entire signed key. On a collision,
+it uses an open-addressed dictionary with one-based tags and full key checks.
+Insertion inspects at most 64 consecutive slots. A failed candidate is discarded.
+The larger page allocation is tried only after the standard allocation fails.
+Too many groups or a long collision chain can still select columns. Unknown
+groups return misses in every strategy.
+
+Independent page probes binary-search only their group. Dense unmasked
+queries walk one cursor per group, up to 512 KiB of private scratch on
+the extended path. The output buffer doubles as temporary storage for
+resolved keys. A time reversal switches the remaining probes to binary search.
+On either packed representation a sweep can start when B ≥ floor(N/8) and
+the last probe tick is no earlier than the first. The ordinary ordered backward
+case costs O(N + B + L) with extended pages and O(N + B) with a schedule.
+A narrow probe range near the end of a history can pay for earlier rows.
+Chunk size determines eligibility independently for each call.
+
+#### Storage budget
+
+Define S(K) as the smallest power of two at least max(64, 2K). For group
+capacity K and page width W, let Q = ceil(N/W) + K. Page storage in int64
+words is `round_up(5 + K + Q, 32) + W × Q + 2 × S(K)`. Temporary cursor
+and owner arrays use 8(K + Q) bytes. The standard buffer reserves the greater
+of its page size (K=C, W=32) and `N + 3 + 2 × S(L)` words, using L=0 for
+short inputs. This reserves space for the schedule dictionary even if fewer
+groups are present. The extended buffer uses K=L and W=8. Failed attempts
+can add scans and allocations. The Python adapter discards a rejected buffer
+before allocating the next one. Use `index.nbytes` for retained storage and
+the benchmark RSS for process peaks. Rebuild packed buffers on upgrade.
 
 ### General column layout
 
@@ -212,7 +234,10 @@ slice is empty for all valid, otherwise one byte per row, zero for missing.
 For an unmasked history, `wj_packed_size(N)` returns a word count. Zero
 selects the column path. Otherwise allocate that many int64 words and pass
 them to `wj_pack`. Status 2 means the buffer is ready to pass unchanged to
-`wj_probe`. Status 1 means discard it and retry with the column path. A
+`wj_probe`. Status 1 means discard it. Optionally retry `wj_pack` with
+`wj_extended_size(N)` words if nonzero, then use the column path on status 1.
+After a successful pack, `wj_strategy` returns 1 for standard pages, 2 for
+extended pages or 3 for a verified schedule. A
 negative status or trap is an error. Only use a buffer from a successful
 pack call in the same library version. `wj_probe` returns 1 on success.
 
