@@ -1,0 +1,60 @@
+name: Check
+on:
+  push:
+  pull_request:
+  workflow_dispatch:
+  schedule:
+    - cron: "25 5 5 * *"
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ${{ matrix.os }}
+    strategy:
+      fail-fast: false
+      matrix:
+        os: [ubuntu-24.04, windows-2022]
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+      - name: Install Blood on Linux
+        if: runner.os == 'Linux'
+        run: |
+          bash scripts/toolchain.sh
+          echo "$RUNNER_TEMP/blood/bin" >> "$GITHUB_PATH"
+      - name: Install Blood on Windows
+        if: runner.os == 'Windows'
+        shell: pwsh
+        run: |
+          $zip = "$env:RUNNER_TEMP/blood.zip"
+          Invoke-WebRequest https://github.com/anomalyco/blood/releases/download/v0.0.25/blood-0.0.25-windows-x86_64.zip -OutFile $zip
+          if ((Get-FileHash $zip).Hash -ne "5a1b0c39c73243f5371d05e60f9f9880255f1d8e3b5069a86c4c77f4bf81b914") { throw "Bad Blood checksum" }
+          $folder = New-Item -ItemType Directory "$env:RUNNER_TEMP/blood"
+          tar -xf $zip -C $folder.FullName
+          (Get-ChildItem $folder.FullName -Recurse -Filter blood.exe).Directory.FullName >> $env:GITHUB_PATH
+          "C:\Program Files\LLVM\bin" >> $env:GITHUB_PATH
+      - run: python -m pip install build pytest numpy pandas pyarrow
+      - name: Build sdist and wheel from that sdist
+        run: python -m build
+      - name: Test wheel outside source tree
+        shell: bash
+        run: |
+          python -m pip install dist/*.whl
+          cd "$RUNNER_TEMP"
+          python -m pytest --import-mode=importlib "$GITHUB_WORKSPACE/tests" -q
+      - name: Check browser kernel
+        if: runner.os == 'Linux'
+        run: |
+          cd native
+          blood build windowjoin --target wasm32-unknown-unknown --emit cdylib -o ../test.wasm
+          cd ..
+          node scripts/smoke.mjs test.wasm
+          node scripts/smoke.mjs site/windowjoin.wasm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: package-${{ runner.os }}
+          path: |
+            dist/*.whl
+            dist/*.tar.gz

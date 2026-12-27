@@ -1,0 +1,5 @@
+include scripts/build.py windowjoin.h
+recursive-include native *.blood
+recursive-include tests *.py
+recursive-include docs *.md
+include CHANGELOG.md
