@@ -97,6 +97,11 @@ async function costs(){
       iid:"Independent draws from row zero. First-call trials only."
     }[codes]
     $("layout").textContent=layout+" "+scope
+    const compact = codes === "compact"
+    $("useCompact").hidden = compact
+    $("scopeNote").textContent = compact
+      ? "Compact keys · Windowjoin, pandas, Polars, DuckDB and Iceblood were timed together."
+      : "This run covers pandas and Polars. DuckDB and Iceblood were measured only with 1,024 compact codes. Switch key sets to see all four."
     const current=data[0].ms[k], previous=data.at(-1).ms[k]
     $("total").textContent=current.toFixed(2)+" ms"
     $("change").textContent=previous>current ? (previous/current).toFixed(2)+"× faster"
@@ -113,13 +118,20 @@ async function costs(){
       if(item===best) line.className="fastest"
       $("chart").append(line)
     }
-    const winner=best.name+" took the least total time in this run. "
+    const ratios = data.slice(1,-1).map(x=>x.name+" "+(x.ms[k]/current).toFixed(2)+"×")
+    const scopeLine = "Total time ÷ Windowjoin time · "+ratios.join(" · ")+". "
+    const winner=scopeLine+best.name+" took the least total time in this run. "
     $("finding").textContent=winner+(fresh
       ? "Bars show median totals for five fresh snapshots. Windowjoin 0.6.0 took "+data[0].build.toFixed(3)+
         " ms to build and "+data[0].query.toFixed(3)+" ms for its first query, measured as separate medians. "+
         "The last bar shows the previous release."
       : "Windowjoin’s "+(dense?"single warm query took ":"median warm query over 100 batches took ")+
         data[0].warm.toFixed(3)+" ms. Each total includes setup once.")
+  }
+  $("useCompact").onclick = () => {
+    $("codes").value = "compact"
+    update()
+    $("codes").focus()
   }
   for(const id of ["rows","shape","width","codes","batches"]) $(id).onchange=update
   update()
