@@ -1,0 +1,64 @@
+# Maintenance and release procedure
+
+## Keep the main branch usable
+
+- The Check workflow runs on pushes, pull requests, manual dispatch and monthly.
+  It builds a source distribution, builds a wheel from that source, installs
+  outside the source tree and checks Linux and Windows. Linux also tests a new
+  WebAssembly build and the checked-in browser binary.
+- Review scheduled failures, new dependency releases and issues monthly.
+  Reproduce reported defects with synthetic data, reduce them to a failing test
+  and retain the seed. Use [private reporting](../SECURITY.md) for memory faults.
+- For a compiler update, change both platform URLs and SHA-256 pins, rebuild
+  the header and WebAssembly binary, and inspect ABI diffs and trap semantics.
+  Recheck supported CPU features and wheel tags on clean machines. Keep the
+  compiler release fixed when comparing algorithm revisions.
+- Maintain the latest 0.1.x line. Use a patch for compatible fixes. For a
+  changed tie rule, missing-value contract, ABI or required CPU, document
+  migration and advance the minor version before 1.0.
+
+## Performance changes
+
+Run **Measure** and **Match rules** on the exact revision under test. A
+semantic mismatch invalidates the timing. Inspect the first failing batch,
+including its seed, and add a regression before rerunning. Download all
+artifacts into a clean staging directory. Confirm all 30 primary records share
+the expected source revision and run ID, plus both mode records. Replace
+the tracked data together and regenerate with `python benchmarks/report.py`.
+Review crossover counts, peak memory, any competitor wins, and release claims
+against [the protocol](../benchmarks/README.md). Repeat noisy changes on
+comparable hardware. Keep the previous version in Git history.
+
+## Cut a release
+
+1. Branch under the maintainer's GitHub handle. Update the native package,
+   Python module, pyproject, benchmark metadata, website version and wheel URLs.
+   Update tests, README, changelog and any compatibility notes.
+2. Follow the [build steps](../README.md#build-and-test). Test empty, null,
+   duplicate, overflow, unsorted, skew and multi-reader cases. Rebuild
+   `site/windowjoin.wasm` and smoke-test the playground and chart on phone
+   and desktop widths, including reduced motion.
+3. Publish the reviewed revision on main. Require green Linux and Windows
+   Check jobs for that SHA. From those artifacts take one sdist and both
+   wheels. Inspect the wheel contents and test installation from outside the
+   checkout. Collect the packages using `gh run download RUN_ID -D work/ci`
+   followed by `python scripts/assemble.py work/ci work/release`. Use a new
+   output directory. Exclude virtual environments, secrets, temporary files and logs.
+4. Create a versioned GitHub release targeting that commit with both wheels,
+   the sdist, the Blood package, the static site and a SHA-256 manifest.
+   Verify each download against the manifest. Test the public install link.
+   Update the project homepage only after production verification.
+5. Deploy only through the Vercel browser. For a static upload, unpack the site
+   archive and choose its files at the root, including the site-specific
+   vercel.json. Select the existing **windowjoin** project for future releases.
+   The repository's root config instead points to the site subdirectory.
+   Check the production URL, duplicate match, exact exclusion, and dense chart.
+
+## Roll back
+
+If a build is unsafe, flag the affected version in the release notes and
+security advisory, direct users to the previous verified tag and prepare a
+patch. Preserve release history and do not replace existing binaries in place.
+For the site, use the Windowjoin project's Vercel dashboard to promote the
+last verified deployment or upload the previous site archive. Re-run the
+production checks. A rollback must preserve the documented wheel names.

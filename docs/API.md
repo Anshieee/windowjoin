@@ -126,7 +126,22 @@ iterator per reader. Each reader needs its own batch memory.
 
 ## Blood and C
 
-Use the [Blood package](../native) directly, or the [generated C header](../windowjoin.h).
+For Blood callers, `build` returns an owned `Index`. Reuse it with `search` and
+a caller-sized result vector. This example runs inside a Blood test with
+the package available as `windowjoin`.
+
+```blood
+let g: Vec<i64> = [1, 2, 1]
+let t: Vec<i64> = [10, 12, 20]
+let valid: Vec<u8> = []
+let index = windowjoin.build(g, t, valid, false)?
+let out = Vec.filled<i64>(3, -1)
+assert windowjoin.search(index, g, t, valid, 0, true, 0, std.u64.MAX, mut out)
+assert out[2] == 2
+```
+
+For finer control over allocations use the [Blood functions](../native/lib.blood)
+directly or the [generated C header](../windowjoin.h).
 The native interface takes signed int64 group and time slices. A validity
 slice is empty for all valid, otherwise one byte per row, zero for missing.
 Prepare with `order` (`wj_order`) using group and ID buffers of length N.
