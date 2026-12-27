@@ -1,0 +1,30 @@
+{
+  "engine": "windowjoin",
+  "version": "0.1.0",
+  "rows": 1000000,
+  "shape": "uniform",
+  "batch": 1000000,
+  "seed": 31415,
+  "right_conversion_ns": 620,
+  "index_ns": 15464453,
+  "right_sort_ns": 33074758,
+  "peak_tree_rss_bytes": 149458944,
+  "sample_columns": [
+    "left_conversion_ns",
+    "query_ns"
+  ],
+  "samples": [
+    [
+      1266,
+      142628367
+    ]
+  ],
+  "validated_rows": 1000000,
+  "python": "3.12.16",
+  "cpu": "Intel(R) Xeon(R) 6975P-C",
+  "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+  "numpy": "2.5.5",
+  "logical_cpus": 4,
+  "run": "52090562893",
+  "revision": "3522b8e9c9f8ca898f030eefab1e346646794bcb"
+}

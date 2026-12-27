@@ -5,6 +5,7 @@ Bindings should handle data representation, lifetimes and errors. Keep algorithm
 out of the Python and JavaScript adapters.
 
 1. Build as described in the README. Branch from main under your GitHub handle.
+   Send changes through a pull request, including release updates.
 2. Add a deterministic regression case for a bug. Preserve original indices
    and validate any match-rule change against the independent Python oracle.
 3. Run `python scripts/build.py`, `python -m pytest -q` and the browser smoke test.

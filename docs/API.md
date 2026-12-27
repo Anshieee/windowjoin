@@ -1,4 +1,4 @@
-# Windowjoin 0.1.0 API
+# Windowjoin 0.2.0 API
 
 ## Prepare a snapshot
 
@@ -34,7 +34,10 @@ snapshot. Keep the payload and IDs consistent with that snapshot.
   rows and raises `ValueError` on the first invalid ordering detected by the scan.
   Globally time-sorted, interleaved groups should use the default.
 - `len(index)` counts valid rows. `index.nbytes` reports retained column buffers.
-  `index.order_ns` measures the native validation and ordering call during construction.
+  `index.layout` reports `"packed"` or `"columns"`. `index.order_ns` measures
+  the separate native ordering call. A packed build fuses validation and
+  materialization, so this property is zero. Time the entire constructor to
+  compare costs across layouts.
   `index.unit` is the timestamp unit or `None` for integer ticks.
 
 ## Match rules
@@ -106,19 +109,56 @@ call `query_arrow(batch.column(0), batch.column(1))` per batch.
 
 ## Memory and threads
 
-For N original rows and V valid rows the index retains 16N + 8V bytes.
-The stable radix builder reuses the output IDs and group buffer as alternating
-permutations. Each active counting pass uses 256 unsigned counters. Budget for
-source columns, array headers, the native runtime, null masks and any converted
-buffers separately. Construction is in memory and needs space proportional to
-N. It does not spill. A batch of B queries writes 8B result bytes and needs
-constant kernel scratch per call. Each converted input column can cost another
-8B bytes, plus masks and any Arrow temporary buffers. Query time is O(B log(V+1))
-with at most three searches per probe. Construction uses a linear scan, at most
-16 stable byte passes and a gather.
+### Packed chronological snapshots
+
+The default builder can pack a snapshot when **all** of these conditions hold.
+
+- N is between 4,096 and 2³²−1 rows inclusive. There is no validity buffer
+  and timestamps are globally nondecreasing. Masked arrays request the
+  general path even if all mask bits are false.
+- Codes are integers in `[0, C)`, with `C = min(4096, floor(N / 128))`.
+  If you already have a shared dense dictionary, supply its codes. Include
+  encoding time in any comparison that requires constructing that dictionary.
+- With `b = ceil(log2(N))`, the last tick minus the first fits in
+  `63 − b` bits. The check uses differences from the first tick, so an
+  epoch far from zero is fine. At 10M rows the maximum span is 549,755,813,887
+  ticks, about 550 seconds at nanosecond resolution. **No rounding occurs.**
+
+Blood appends each event to the next free slot of a 32-word group page.
+Each word combines a time offset and an original position. A directory orders
+the pages per group. This preserves stable duplicate order and avoids a full
+row permutation and gather. The builder reads the input once, then visits page
+owners to finalize the directory. With `P = ceil(N / 32) + C` it retains
+`8 × (round_up(4 + C + P, 32) + 32P)` bytes. Temporary cursor and owner arrays
+use 8(C + P) bytes. The layout is private to this version, not a file format.
+
+Independent probes binary-search only their group. At least `floor(N / 8)`
+unmasked probes with nondecreasing endpoint times enable a sweep. Each call
+allocates its own C cursors (at most 32 KiB). The first decrease switches
+the remainder to independent searches. The common ordered backward case
+takes O(N + B + C) time for B probes. Strict nearest and explicit duplicate
+overrides can require additional binary searches. Narrow ranges late in
+the snapshot can pay to advance past earlier events. Chunk size determines
+the path independently for each call.
+
+### General column layout
+
+Other histories, including `sorted=True`, use the existing stable builder.
+This also handles arbitrary signed codes and spans, null rows and unsorted
+input. A late eligibility failure discards the candidate before building the
+columns and can cost an extra scan. For N original rows and V valid rows,
+the columns retain 16N + 8V bytes. ID and group buffers alternate as
+permutations for at most 16 stable radix passes with 256 counters per pass,
+followed by a gather. Queries take O(B log(V+1)) with constant kernel scratch.
+
+Both builders require O(N) memory and do not spill. A query writes 8B result
+bytes. Budget separately for source columns, array headers, runtime allocations,
+masks, Arrow temporaries and up to 8B bytes per converted input column.
+
+### Concurrent readers
 
 Concurrent readers can share a fully built index. The ctypes calls release
-the GIL. There is no mutable query cursor. Each call owns its output and all
+the GIL. The index has no shared mutable cursor. Each call owns its output and all
 buffer owners must stay alive and unmodified until the call returns. Do not
 reinitialize the object, mutate private arrays or change caller buffers while
 another thread is using them. Serialize iterator advancement or use one
@@ -144,7 +184,14 @@ For finer control over allocations use the [Blood functions](../native/lib.blood
 directly or the [generated C header](../windowjoin.h).
 The native interface takes signed int64 group and time slices. A validity
 slice is empty for all valid, otherwise one byte per row, zero for missing.
-Prepare with `order` (`wj_order`) using group and ID buffers of length N.
+For an unmasked history, `wj_packed_size(N)` returns a word count. Zero
+selects the column path. Otherwise allocate that many int64 words and pass
+them to `wj_pack`. Status 2 means the buffer is ready to pass unchanged to
+`wj_probe`. Status 1 means discard it and retry with the column path. A
+negative status or trap is an error. Only use a buffer from a successful
+pack call in the same library version. `wj_probe` returns 1 on success.
+
+For the column path prepare with `order` (`wj_order`) using group and ID buffers of length N.
 It returns V+1, −2 for an incorrect order assertion, −1 for invalid dimensions,
 or zero for a trapped ABI call. Slice IDs and group storage to V, allocate V
 ticks, then call `gather` (`wj_gather`). Keep the three materialized slices

@@ -1,141 +1,143 @@
-# How much reuse pays for a snapshot?
+# Windowjoin 0.2.0 measurements
 
-[All 30 workload records](raw/) · [Phase timings, totals and peak memory](RESULTS.md) · [Primary run](https://github.com/Bloodstride-Labs/windowjoin/actions/runs/52087285728) · [Additional modes](https://github.com/Bloodstride-Labs/windowjoin/actions/runs/52088140193)
+[First calls](FIRST.md) · [Release comparison](CHANGES.md) · [Warm queries and peak RSS](RESULTS.md) · [Other match rules](MODES.md)
 
-For **10 million uniform rows**, Windowjoin's 317.84 ms setup dominated the
-first batch. The total for ten batches of 1,024 probes was 321.27 ms. pandas
-took 797.41 ms and Polars took 1,302.22 ms. At one batch pandas won in
-76.51 ms. On the skewed 10M workload, pandas won the first batch in 47.98 ms.
+The most important question for a new snapshot is how long it takes to get the
+first answer. For a million **uniform history rows and a million probes**,
+the median total fell from **166.97 ms** in 0.1.0 to **19.45 ms** in 0.2.0.
+Polars took 28.34 ms and pandas 31.92 ms on that runner.
 
-For **one million probes against one million uniform rows**, Polars took
-29.75 ms, pandas 32.64 ms, and Windowjoin 140.29 ms including setup.
-Even excluding setup the indexed query took 107.54 ms. This is a good
-reason to keep a one-pass join for dense sorted batches.
+**Changing only the group representation reverses that result.** With the same
+history and probe positions, replacing compact codes with widely spaced signed
+codes gave 249.84 ms for Windowjoin, 27.33 ms for Polars and 31.32 ms for pandas.
+Use the general column layout when you need its semantics, and measure the cost
+of recoding if the data does not already have a shared dictionary.
 
-## Observed crossover
+Windowjoin 0.2.0 led all six compact-code first-call cases in this run and
+stayed ahead from the first measured warm prefix. Small warm probes did not
+always improve. At 10M skew, the median warm query moved from 0.402 to
+0.423 ms, while the one-time build fell from 331.89 to 42.91 ms. For 10M
+uniform rows, the packed buffer retained 83,614,208 bytes versus 240,000,000
+bytes for the three original columns. Sampled process peaks were 356.3 and
+505.3 MiB. On the 10M wide-code control pandas finished in 56.69 ms compared
+with 1,302.02 ms for Windowjoin.
 
-Each number is the first measured batch count from which Windowjoin's
-cumulative time stayed strictly below that competitor through batch 100.
-For a given engine the cost at K is right conversion + ordering + construction
-+ the sum of probe conversion and query times for batches 1 through K.
-The 1/10/100 totals are actual prefixes of a single sequence of distinct
-batches. A crossover of 1 means it was ahead at every measured prefix.
+## Three different timings
 
-| History | pandas | Polars | DuckDB | Iceblood |
-|---|---:|---:|---:|---:|
-| 1M uniform | 3 | 3 | 1 | 1 |
-| 1M skew | 1 | 1 | 1 | 1 |
-| 10M uniform | 4 | 3 | 1 | 1 |
-| 10M skew | 5 | 2 | 1 | 1 |
+1. **First call** measures five fresh snapshots per cell. After one independent
+   correctness preflight, each trial converts the history, constructs a new
+   index where applicable, converts the probe batch and runs the first query
+   on that snapshot exactly once. Each output is checked after its timer stops.
+   [FIRST.md](FIRST.md) gives the median of the five totals and their range.
+   It also reports phase medians, which need not add to the median total.
+   Python imports, SQL connections, source arrays and allocator state can be
+   warm. This is a fresh snapshot in an initialized process. It does not measure
+   a cold process start. Query results are never reused by the harness.
+2. **Warm prefixes** retain the 0.1.0 protocol. For every distinct batch,
+   first validate the complete output against a closed-form reference. Then
+   time another query on that same input and check its output again. Thus
+   the single warm batch in [RESULTS.md](RESULTS.md) is a different measurement
+   from the first call. Prefixes of 1, 10 and 100 include setup once and the
+   actual measured probe conversion and query times through that batch.
+   The dense case has one warm sample. This protocol warms input caches and
+   may favor engines that cache work.
+3. **Other directions and sorting** use separate runs. [MODES.md](MODES.md)
+   gives the median of three validated warm batches for each compatible rule,
+   plus individual preprocessing measurements. These exclude input conversion
+   from the query time. See [1M](modes-1000000.json) and [10M](modes-10000000.json)
+   for the samples and [previous](previous/) for the released 0.1.0 reruns.
 
-These counts describe a single run. Small differences like the first batch
-on 1M skew fall within plausible host variability. Re-measure for your mix
-of probe sizes, group cardinalities and hardware.
+## What changed
 
-## What the clock includes
+The compact Blood builder validates chronological input while appending
+(time offset, original position) words to group pages. Its order column is
+zero because the builder performs no separately timed sort. All validation,
+allocation, packing and directory construction are charged to the index.
+The column builder still separates validation and ordering from the remaining
+constructor cost. Each eligible dense query owns a cursor per group. Sparse
+queries use binary search within a group. See [layout requirements and memory
+bounds](../docs/API.md#packed-chronological-snapshots).
 
-- One Ubuntu 24.04 hosted runner per (size, distribution), four logical CPUs.
-  All five engines ran sequentially on that runner, each in its own process.
-  The 1M jobs reported AMD EPYC 9V74, 10M uniform AMD EPYC 7763 and 10M skew
-  Intel Xeon 6975P-C. Hardware varies **between** workloads. Python 3.12.16,
-  NumPy 2.5.5, PyArrow 27.0.0, pandas 3.1.2, Polars 2.2.0, DuckDB 2.0.1,
-  Iceblood 0.2.2, Blood 0.0.25. Four threads configured for Polars and SQL
-  engines. Windowjoin uses one thread per call.
-- Both inputs start as globally time-sorted int64 NumPy columns. History row
-  i has tick 2i. Uniform groups cycle through 1,024 codes. In skew, nine
-  rows in ten have group zero, the remaining rows cycle through 1,023 codes.
-  Probe groups follow the same distribution. The fixed seed is 31415 + batch.
-  There are no duplicates or null input keys. Each lookup requests the latest
-  event in the same group at or before its timestamp, without tolerance.
-- No external time sort is needed for these inputs. Windowjoin's order column
-  includes validation and stable grouping. Build is the remaining constructor
-  time, including allocation, column checks and gathering. The raw NumPy adapter
-  passes the existing int64 buffers. Zero costs on other engines mean no
-  separately invoked phase. Internal ordering and index construction remain
-  in each engine's query time.
-- Frame construction and Arrow table registration count as conversion, once
-  per snapshot and once per probe batch. DuckDB registers Arrow tables.
-  Iceblood's Python registration writes temporary Parquet files and the
-  conversion column includes that expense. These APIs start with in-memory
-  arrays. A preexisting database table or lake has different costs. SQL uses
-  ASOF LEFT JOIN and ORDER BY probe position. Result production, null-to-miss
-  conversion and restoring original order are timed. DataFrame joins may also
-  materialize columns the lookup-only API never returns.
-- Before measurement, a one-row case initializes libraries and validates the
-  entry point. For each distinct batch, a separate untimed execution must
-  match an independent closed-form oracle **at every position** before starting
-  the warm query clock. The timed output is checked again outside its timer.
-  This warms input caches and can benefit engines that cache results.
-  Totals model warm operation and omit validation, imports, connection startup
-  and data generation. They are not cold process wall times.
-- Phase tables use medians for probe conversion and query, a single observation
-  for setup and a single query for the dense case. Raw files use nanoseconds
-  and include the source revision. RSS is sampled roughly every 10 ms across
-  the process tree during setup, validation and measurement. It includes input
-  arrays and libraries. Sampling can miss brief spikes, and shared pages may
-  be counted twice. At 10M uniform, Windowjoin peaked at 505.0 MiB and pandas
-  at 366.9 MiB. A full Windowjoin index retained 240,000,000 bytes.
+A shuffled snapshot can still be expensive. In the separate 10M trial, the
+general builder spent about 1,443 ms ordering and 120 ms gathering and finishing
+the index. A snapshot already ordered by group and time, verified with
+`sorted=True`, took about 39 ms to check and 36 ms to finish. These are single
+observations. A late inversion can add the cost of an abandoned compact build.
 
-## Other match rules and input order
+## Workload and cost boundaries
 
-[1M raw samples](modes-1000000.json) · [10M raw samples](modes-10000000.json) · [Driver](modes.py)
+- [Primary and fresh run](https://github.com/Bloodstride-Labs/windowjoin/actions/runs/52090562893)
+  and [match-rule run](https://github.com/Bloodstride-Labs/windowjoin/actions/runs/52090567143)
+  used [the same source revision](https://github.com/Bloodstride-Labs/windowjoin/commit/3522b8e9c9f8ca898f030eefab1e346646794bcb).
+  Each (size, distribution) job ran all libraries sequentially in separate
+  processes on a single Ubuntu 24.04 runner with four logical CPUs. Runners
+  vary between jobs. Each [warm record](raw/) reports its CPU and platform.
+  The previous version is the checksum-verified Linux wheel from
+  [0.1.0](https://github.com/Bloodstride-Labs/windowjoin/releases/tag/v0.1.0).
+  Its data records identify the harness revision and the binary version
+  separately. [Original archived run](https://github.com/Bloodstride-Labs/windowjoin/tree/v0.1.0/benchmarks).
+- Released pandas 3.1.2, Polars 2.2.0, DuckDB 2.0.1 and Iceblood 0.2.2 with
+  Python 3.12, NumPy 2.5.5 and PyArrow 27.0.0. Blood 0.0.25. Four threads
+  configured for Polars and SQL engines. Windowjoin uses one thread per call.
+- Both sides start as globally time-sorted int64 NumPy columns. History row i
+  has tick 2i. Uniform groups cycle over 1,024 codes. In skew, nine rows in ten
+  belong to group zero and the others cycle through 1,023 codes. Probe groups
+  follow the same distribution. The seed is 31415 + batch number, starting at
+  zero. First-call trials reuse batch zero. There are no null or duplicate
+  history keys. Each lookup asks for the most recent event at or before the
+  probe with no tolerance. The reference computes the preceding occurrence
+  algebraically in each periodic group, including absent early matches.
+- The wide-code control applies `104729 * code - 1000001` to both sides before
+  timing. This is one-to-one and preserves the oracle. It runs on the uniform
+  inputs for Windowjoin 0.2.0, pandas and Polars. No dictionary encoding cost
+  is included in either input representation.
+- No external time sort is needed in the primary matrix. Internal work in a
+  library call stays in its timer. Frame construction and Arrow registration
+  count as conversion, once per history and once per probe batch. DuckDB
+  registers Arrow tables. Iceblood registration writes temporary Parquet
+  files, which is included. SQL uses ASOF LEFT JOIN and restores probe order
+  with ORDER BY. Queries include producing the result and converting misses
+  to −1. DataFrame joins may materialize extra columns. A preexisting database
+  or lake can have a different cost profile.
+- For each competitor, the crossover is the earliest observed prefix from
+  which Windowjoin's total stays strictly lower through the end of the run.
+  A value of one means every observed prefix was faster. A tie does not
+  count. Repeated batch counts are prefixes of one run, not independent
+  replicates. No result predicts a universal crossover.
+- Peak RSS is sampled about every 10 ms over the process tree in the warm
+  matrix. This includes input arrays, libraries, validation and setup. Brief
+  spikes may be missed and shared pages may count twice. This is separate
+  from the storage reported by `index.nbytes`.
+- In [modes.py](modes.py), times are 4i and every fourth probe uses the
+  group at i. Odd probes avoid equidistant nearest ties. Strict backward
+  excludes equal times. Tolerance is inclusive at 400 ticks. SQL uses CASE
+  for tolerance and the reverse inequality for forward. Nearest requires
+  more than one directional ASOF, so the SQL cells are omitted. Shuffled
+  and grouped build checks sample original positions at stride 977.
+  The NumPy argsort baseline orders time only and excludes payload gathering.
 
-These are supplementary **warm** medians in milliseconds, three new batches
-of 1,024 per cell on a uniform snapshot. This separate run uses ticks 4i.
-Every fourth probe uses the group at i. Odd query times avoid nearest ties.
-Strict backward excludes exact matches. Tolerance is inclusive at 400 ticks.
-SQL tolerance uses a CASE projection and forward uses the opposite inequality.
-A single directional SQL ASOF has no two-sided nearest rule, so it is omitted.
-This comparison excludes conversion and setup. It does not establish crossover.
+## Reproduction
 
-| Rows | Rule | Windowjoin | pandas | Polars | DuckDB | Iceblood |
-|---|---|---:|---:|---:|---:|---:|
-| 1M | Strict backward | 0.294 | 7.342 | 6.245 | 51.734 | 19.340 |
-| 1M | Forward | 0.290 | 7.306 | 6.692 | 53.439 | 19.738 |
-| 1M | Nearest | 0.303 | 13.152 | 9.303 | — | — |
-| 1M | Tolerance | 0.257 | 7.881 | 7.528 | 51.397 | 20.050 |
-| 10M | Strict backward | 0.260 | 65.159 | 102.283 | 540.728 | 269.608 |
-| 10M | Forward | 0.276 | 64.358 | 105.451 | 545.970 | 226.167 |
-| 10M | Nearest | 0.547 | 138.771 | 105.904 | — | — |
-| 10M | Tolerance | 0.256 | 63.541 | 92.299 | 535.695 | 236.521 |
+Use a fresh checkout. Run **Measure** with quick mode disabled, then **Match
+rules**. Each includes both release versions. Follow [artifact collection](../docs/MAINTENANCE.md)
+to rebuild the Markdown tables and website data. Every phase uses nanoseconds
+in [raw](raw/), [first](first/) and [previous](previous/). Do not combine
+records across primary runs.
 
-Ordering costs are sensitive to layout. One supplemental run timed these
-phases separately, in milliseconds. The NumPy column is a standalone stable
-argsort by time on shuffled ticks. It excludes gathering the payload and
-serves as a preprocessing reference, not a join implementation. Grouped data
-was presorted by group and time before measuring. Construction was preflighted
-and checked with original-position samples at stride 977.
-
-| Rows | NumPy time argsort | Shuffled order | Shuffled build | Grouped order check | Grouped build |
-|---|---:|---:|---:|---:|---:|
-| 1M | 75.63 | 30.46 | 5.08 | 1.09 | 0.93 |
-| 10M | 1196.38 | 1304.96 | 145.80 | 19.18 | 16.76 |
-
-## Reproduce
-
-Run the **Measure** and **Match rules** workflows manually for the full
-matrices. On a local Linux machine use a fresh checkout and virtual environment.
-Build the kernel, then run from the repository root. Each measurement replaces
-the corresponding file. Keep an independent copy for comparisons.
+For a single case on Linux, install Blood and LLVM as in the repository README.
+Use a new virtual environment and a scratch checkout. These commands replace
+the matching records.
 
 ```sh
 python -m pip install -r benchmarks/requirements.txt
 python scripts/build.py
 export PYTHONPATH=. POLARS_MAX_THREADS=4
-for n in 1000000 10000000; do
-  for shape in uniform skew; do
-    for engine in windowjoin pandas polars duckdb iceblood; do
-      python benchmarks/measure.py "$engine" "$n" "$shape" 1024 100
-      if [ "$n" = 1000000 ]; then
-        python benchmarks/measure.py "$engine" "$n" "$shape" 1000000 1
-      fi
-    done
-  done
-  python benchmarks/modes.py "$n"
-done
-python benchmarks/report.py
+python benchmarks/first.py windowjoin 1000000 uniform 1000000 5
+WJ_WIDE=1 python benchmarks/first.py windowjoin 1000000 uniform 1000000 5
+python benchmarks/measure.py windowjoin 10000000 skew 1024 100
+python benchmarks/modes.py 1000000
 ```
 
-The report script regenerates [RESULTS.md](RESULTS.md) and the website's
-[results.json](../site/results.json). Review and refresh the interpretation
-and supplementary summary manually when the data changes.
+Substitute `pandas`, `polars`, `duckdb` or `iceblood` in the primary command.
+The [workflow](../.github/workflows/measure.yml) defines the full grid and
+loads the prior wheel in a separate import path.

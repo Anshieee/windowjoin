@@ -40,7 +40,7 @@ jobs:
         if: runner.os == 'Linux'
         run: |
           python benchmarks/report.py
-          git diff --exit-code -- benchmarks/RESULTS.md site/results.json
+          git diff --exit-code -- benchmarks/RESULTS.md benchmarks/FIRST.md benchmarks/CHANGES.md benchmarks/MODES.md site/results.json
       - name: Build sdist and wheel from that sdist
         run: python -m build
       - name: Test wheel outside source tree

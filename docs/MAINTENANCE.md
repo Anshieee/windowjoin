@@ -13,18 +13,24 @@
   the header and WebAssembly binary, and inspect ABI diffs and trap semantics.
   Recheck supported CPU features and wheel tags on clean machines. Keep the
   compiler release fixed when comparing algorithm revisions.
-- Maintain the latest 0.1.x line. Use a patch for compatible fixes. For a
+- Maintain the latest 0.2.x line. Use a patch for compatible fixes. For a
   changed tie rule, missing-value contract, ABI or required CPU, document
   migration and advance the minor version before 1.0.
 
 ## Performance changes
 
-Run **Measure** and **Match rules** on the exact revision under test. A
-semantic mismatch invalidates the timing. Inspect the first failing batch,
+Run **Measure** with quick mode disabled and **Match rules** on the exact
+revision under test. For exploratory changes, quick mode only runs the fresh
+snapshot comparisons with Windowjoin, pandas and Polars. Update the prior
+wheel checksum in `scripts/previous.sh` when changing the release baseline.
+A semantic mismatch invalidates the timing. Inspect the first failing batch,
 including its seed, and add a regression before rerunning. Download all
-artifacts into a clean staging directory. Confirm all 30 primary records share
-the expected source revision and run ID, plus both mode records. Replace
-the tracked data together and regenerate with `python benchmarks/report.py`.
+artifacts into a clean staging directory. For each Measure artifact, merge
+its raw, first and previous folders into the matching benchmark directories.
+Check 30 primary, 45 fresh and six prior-version primary records. For Match
+rules, take both current mode files and both previous mode files. Check
+that each workflow's artifacts share a run ID and the same source revision.
+Regenerate the four Markdown tables and site data with `python benchmarks/report.py`.
 Review crossover counts, peak memory, any competitor wins, and release claims
 against [the protocol](../benchmarks/README.md). Repeat noisy changes on
 comparable hardware. Keep the previous version in Git history.
@@ -38,8 +44,11 @@ comparable hardware. Keep the previous version in Git history.
    duplicate, overflow, unsorted, skew and multi-reader cases. Rebuild
    `site/windowjoin.wasm` and smoke-test the playground and chart on phone
    and desktop widths, including reduced motion.
-3. Publish the reviewed revision on main. Require green Linux and Windows
-   Check jobs for that SHA. From those artifacts take one sdist and both
+3. Open a pull request against main from the maintainer branch. Include
+   before-and-after costs, limitations and links to the measurement runs.
+   Merge through GitHub after all required reviews and checks pass. Never
+   push release changes directly to main. Wait for green Linux and Windows
+   Check jobs on the merged SHA. From those artifacts take one sdist and both
    wheels. Inspect the wheel contents and test installation from outside the
    checkout. Collect the packages using `gh run download RUN_ID -D work/ci`
    followed by `python scripts/assemble.py work/ci work/release`. Use a new

@@ -40,9 +40,14 @@ async function costs(){
   function update(e){
     if (e?.target===$("rows") && $("rows").value==="10000000") $("width").value="1024"
     const dense=$("width").value==="1000000"
-    if(dense){$("rows").value="1000000";$("batches").value="0"}
-    $("batches").disabled=dense
-    const k=+$("batches").value, data=all[[$("rows").value,$("shape").value,$("width").value].join("-")]
+    if(dense) $("rows").value="1000000"
+    const wide=$("shape").value==="wide", batches=$("batches")
+    if(wide || (dense && +batches.value>0)) batches.value="fresh"
+    batches.disabled=wide
+    for(const opt of batches.options) opt.disabled=dense && +opt.value>0
+    const fresh=batches.value==="fresh", k=fresh?0:+batches.value
+    const key=[$("rows").value,wide?"uniform":$("shape").value,$("width").value].join("-")
+    const data=all[key+(wide?"-wide":fresh?"-fresh":"")]
     const best=data.reduce((a,b)=>a.ms[k]<b.ms[k]?a:b)
     const max=Math.max(...data.map(x=>x.ms[k]))
     $("chart").replaceChildren()
@@ -54,9 +59,13 @@ async function costs(){
       if(item===best) line.className="fastest"
       $("chart").append(line)
     }
-    $("finding").textContent=best.name+" took the least total time in this run. Windowjoin’s "+
-      (dense?"single warm query took ":"median warm query over 100 batches took ")+data[0].warm.toFixed(3)+" ms. "+
-      (dense?"The dense workload was measured once on 1M rows.":"Results vary with hardware and data layout.")
+    const winner=best.name+" took the least total time in this run. "
+    $("finding").textContent=winner+(fresh
+      ? "Bars show median totals for five fresh snapshots. Windowjoin 0.2.0 took "+data[0].build.toFixed(3)+
+        " ms to build and "+data[0].query.toFixed(3)+" ms for its first query, measured as separate medians. "+
+        (wide?"The same events use widely spaced signed group codes.":"The last bar is the previous release.")
+      : "Windowjoin’s "+(dense?"single warm query took ":"median warm query over 100 batches took ")+
+        data[0].warm.toFixed(3)+" ms. Each total includes setup once.")
   }
   for(const id of ["rows","shape","width","batches"]) $(id).onchange=update
   update()
@@ -64,8 +73,8 @@ async function costs(){
 costs().catch(()=>{$("chart").textContent="See raw measurements below."})
 
 function command(){
-  const file="windowjoin-0.1.0-py3-none-"+$("platform").value+".whl"
-  $("command").textContent="python -m pip install https://github.com/Bloodstride-Labs/windowjoin/releases/download/v0.1.0/"+file
+  const file="windowjoin-0.2.0-py3-none-"+$("platform").value+".whl"
+  $("command").textContent="python -m pip install https://github.com/Bloodstride-Labs/windowjoin/releases/download/v0.2.0/"+file
 }
 $("platform").onchange=command
 $("clipboard").onclick=async()=>{
