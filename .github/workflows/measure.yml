@@ -48,7 +48,10 @@ jobs:
             done
           done
           labels="wide irregular"
-          if [ "$SHAPE" = uniform ] && [ "$QUICK" != true ]; then labels="$labels many"; fi
+          if [ "$SHAPE" = uniform ]; then
+            labels="$labels many"
+            if [ "$QUICK" != true ]; then labels="$labels shuffled"; fi
+          fi
           for keys in $labels; do
             export WJ_KEYS="$keys"
             for b in $widths; do
@@ -66,9 +69,13 @@ jobs:
             count=100
             if [ "$b" = 1000000 ]; then count=1; fi
             WJ_RESULTS=results/previous PYTHONPATH="$RUNNER_TEMP/previous" python benchmarks/measure.py windowjoin "$N" "$SHAPE" "$b" "$count"
-            WJ_KEYS=wide WJ_RESULTS=results/previous PYTHONPATH="$RUNNER_TEMP/previous" python benchmarks/measure.py windowjoin "$N" "$SHAPE" "$b" "$count"
-            for engine in windowjoin pandas polars; do
-              WJ_KEYS=wide WJ_RESULTS=results/raw python benchmarks/measure.py "$engine" "$N" "$SHAPE" "$b" "$count"
+            labels="wide irregular"
+            if [ "$SHAPE" = uniform ]; then labels="$labels many"; fi
+            for keys in $labels; do
+              WJ_KEYS="$keys" WJ_RESULTS=results/previous PYTHONPATH="$RUNNER_TEMP/previous" python benchmarks/measure.py windowjoin "$N" "$SHAPE" "$b" "$count"
+              for engine in windowjoin pandas polars; do
+                WJ_KEYS="$keys" WJ_RESULTS=results/raw python benchmarks/measure.py "$engine" "$N" "$SHAPE" "$b" "$count"
+              done
             done
           done
           export WJ_RESULTS=results/raw
