@@ -2,6 +2,8 @@
 
 # Windowjoin
 
+[![Star windowjoin on GitHub](https://img.shields.io/github/stars/Bloodstride-Labs/windowjoin?style=flat&label=Star%20on%20GitHub&color=ef4b37)](https://github.com/Bloodstride-Labs/windowjoin)
+
 [![Check](https://github.com/Bloodstride-Labs/windowjoin/actions/workflows/check.yml/badge.svg?branch=main)](https://github.com/Bloodstride-Labs/windowjoin/actions/workflows/check.yml)
 [Playground](https://windowjoin.vercel.app/#lookup) · [Downloads](https://github.com/Bloodstride-Labs/windowjoin/releases/latest) · [API](docs/API.md) · [Measurements](benchmarks/README.md)
 
@@ -142,3 +144,7 @@ python -m http.server 8000 --bind 127.0.0.1 --directory site
 Open [the local demo](http://127.0.0.1:8000/). The site has no runtime CDN dependency.
 
 [Contributing](CONTRIBUTING.md) · [Maintenance and releases](docs/MAINTENANCE.md) · [Security](SECURITY.md) · [MIT license](LICENSE)
+
+## More from Bloodstride Labs
+
+If Windowjoin helps your work, [star the repository](https://github.com/Bloodstride-Labs/windowjoin) to find it again. [Explore the other tools](https://bloodstride-labs.vercel.app/#projects) or [follow Bloodstride Labs](https://github.com/Bloodstride-Labs) for new projects.
