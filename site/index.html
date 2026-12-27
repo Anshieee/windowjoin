@@ -1,0 +1,90 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#0b090b">
+  <meta name="description" content="A reusable grouped time-series index written in Blood. Try as-of lookups in your browser and compare measured costs against pandas, Polars, DuckDB and Iceblood.">
+  <title>Windowjoin — Grouped time-series lookups</title>
+  <link rel="icon" href="logo.svg">
+  <link rel="stylesheet" href="style.css">
+  <script type="module" src="sculpture.mjs"></script>
+  <script type="module" src="main.mjs"></script>
+</head>
+<body>
+  <header class="wrap">
+    <a href="#" class="brand"><img src="logo.svg" width="37" height="37" alt="">Windowjoin</a>
+    <nav><a href="#lookup">Playground</a><a href="#cost">Benchmarks</a><a href="#install">Install</a></nav>
+    <a class="github" href="https://github.com/Bloodstride-Labs/windowjoin">GitHub <span>↗</span></a>
+  </header>
+  <main>
+    <section class="wrap hero">
+      <div class="copy">
+        <div class="eyebrow"><i></i>Bloodstride Labs <b>/</b> v0.1.0</div>
+        <h1>Index once.<br><em>Query often.</em></h1>
+        <p>Find the closest event in each group. Windowjoin turns a fixed time series into a reusable index and returns the original row positions.</p>
+        <div class="buttons"><a class="action" href="#install">Get started <span>↓</span></a><a class="action alt" href="#lookup">Try a lookup <span>→</span></a></div>
+      </div>
+      <div class="art">
+        <canvas id="sculpture" aria-label="A rotating knot made of interleaved red metal rings"></canvas>
+        <button id="motion" hidden></button>
+      </div>
+    </section>
+    <div class="strip"><div class="wrap">
+      <span>Written in <strong>Blood</strong></span><span>Arrays <strong>NumPy</strong></span>
+      <span>Columns <strong>Arrow</strong></span><span>Browser <strong>WebAssembly</strong></span>
+    </div></div>
+    <section id="lookup" class="wrap panel">
+      <div class="eyebrow"><b>01</b> Playground</div>
+      <h2>Which row matches?</h2>
+      <p>Move the probe along the timeline. The browser runs the Blood kernel against the same snapshot on every change.</p>
+      <div class="studio">
+        <div class="controls">
+          <label>Group<select id="group"><option value="0">Station A</option><option value="1">Station B</option></select></label>
+          <label>Direction<select id="direction"><option value="0">Backward</option><option value="1">Forward</option><option value="2" selected>Nearest</option></select></label>
+          <label>Tolerance<select id="tol"><option value="100">Unlimited</option><option value="2">2 ticks</option><option value="10">10 ticks</option><option value="20">20 ticks</option></select></label>
+          <label class="check"><input id="exact" type="checkbox" checked>Allow exact matches</label>
+        </div>
+        <div class="plot">
+          <div class="readout"><label for="time">Probe at <output id="tick">52</output></label><strong id="answer" aria-live="polite">Loading…</strong></div>
+          <div id="track"></div>
+          <input id="time" type="range" min="0" max="100" value="52">
+          <div class="ends"><span>0</span><span>Time in ticks</span><span>100</span></div>
+          <div id="explain"></div>
+        </div>
+      </div>
+    </section>
+    <section id="cost" class="wrap panel">
+      <div class="eyebrow"><b>02</b> Benchmarks</div>
+      <h2>When does reuse pay?</h2>
+      <p>Compare total time for backward lookups on globally time-sorted data. Each total includes one setup, conversions and the measured batches.</p>
+      <div class="choices">
+        <label>Snapshot<select id="rows"><option value="1000000">1M rows</option><option value="10000000" selected>10M rows</option></select></label>
+        <label>Distribution<select id="shape"><option value="uniform">Uniform</option><option value="skew">90% in one group</option></select></label>
+        <label>Probes per batch<select id="width"><option value="1024">1,024</option><option value="1000000">1,000,000</option></select></label>
+        <label>Batches<select id="batches"><option value="0">1</option><option value="1" selected>10</option><option value="2">100</option></select></label>
+      </div>
+      <div id="chart" aria-live="polite"></div>
+      <p id="finding"></p>
+      <a class="textlink" href="https://github.com/Bloodstride-Labs/windowjoin/tree/main/benchmarks">Protocol, break-even tables and raw data ↗</a>
+    </section>
+    <section id="install" class="wrap panel">
+      <div class="eyebrow"><b>03</b> Install</div>
+      <h2>Build your first index.</h2>
+      <p>Use Python 3.10+ and an x86-64-v3 CPU. Release wheels target Windows x64 and Linux x64 tested on Ubuntu 24.04. Install PyArrow separately for nullable Arrow results.</p>
+      <div class="installbar">
+        <select aria-label="Platform" id="platform"><option value="win_amd64">Windows</option><option value="linux_x86_64">Linux</option></select>
+        <button id="clipboard" class="action">Copy command</button>
+      </div>
+      <pre id="command"></pre>
+      <pre><code><em>from</em> windowjoin <em>import</em> Index
+
+idx = Index([1, 2, 1], [10, 12, 20])
+idx.query([1, 2], [16, 9], direction=<mark>"nearest"</mark>)
+<small># array([2, 1])</small></code></pre>
+      <a class="textlink" href="https://github.com/Bloodstride-Labs/windowjoin/blob/main/docs/API.md">Read the API reference ↗</a>
+    </section>
+  </main>
+  <footer class="wrap"><a class="brand" href="#"><img src="logo.svg" width="30" height="30" alt="">Windowjoin</a><span>Bloodstride Labs · MIT</span><a href="https://github.com/Bloodstride-Labs/windowjoin/releases/latest">Releases ↗</a></footer>
+</body>
+</html>

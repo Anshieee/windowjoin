@@ -18,8 +18,8 @@ jobs:
       PYTHONPATH: .
       POLARS_MAX_THREADS: 4
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-python@v5
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
         with:
           python-version: '3.12'
       - run: pip install -r benchmarks/requirements.txt
@@ -35,7 +35,7 @@ jobs:
               python benchmarks/measure.py "$engine" "$N" "$SHAPE" 1000000 1
             fi
           done
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: result-${{ matrix.rows }}-${{ matrix.shape }}
           path: benchmarks/raw/*-${{ matrix.rows }}-${{ matrix.shape }}-*.json

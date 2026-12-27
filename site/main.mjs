@@ -1,0 +1,76 @@
+import { snapshot } from "./kernel.mjs"
+const $ = id => document.getElementById(id)
+const times = [70, 9, 43, 30, 84, 9, 61, 43, 50, 80, 24, 91]
+const groups = [1, 0, 0, 1, 0, 1, 0, 0, 1, 1, 0, 1]
+
+async function playground(){
+  const bytes = await (await fetch("windowjoin.wasm")).arrayBuffer()
+  const {instance} = await WebAssembly.instantiate(bytes)
+  const find = snapshot(instance.exports, groups, times)
+  function render(){
+    const g = +$("group").value, q = +$("time").value, d = +$("direction").value
+    const row = find(g,q,d,$("exact").checked,+$("tol").value)
+    $("tick").value = q
+    $("answer").textContent = row < 0 ? "No match" : "Row "+row+" · t = "+times[row]
+    $("track").replaceChildren()
+    const seen = new Set()
+    times.forEach((t,i)=>{
+      if (g !== groups[i] || seen.has(t)) return
+      seen.add(t)
+      const point = document.createElement("button")
+      const ids = times.flatMap((v,j)=> v===t && groups[j]===g ? [j] : [])
+      point.textContent = t + (ids.length===2 ? "×2" : "")
+      point.title = "Set probe to "+t+" · rows "+ids.join(", ")
+      point.style.left = t+"%"
+      if (ids.includes(row)) point.className = "hit"
+      point.onclick = ()=>{$("time").value = t;render()}
+      $("track").append(point)
+    })
+    $("track").style.setProperty("--tick",q+"%")
+    $("explain").textContent = (row<0 ? "No eligible event in this window." : "Distance of "+Math.abs(times[row]-q)+" ticks.") +
+      (d===2 ? " Equal distances favor the earlier event." : d===0 ? " Backward picks the last duplicate." : " Forward picks the first duplicate.")
+  }
+  for(const id of ["group","time","direction","exact","tol"]) $(id).oninput=render
+  render()
+}
+playground().catch(()=>{$("answer").textContent="Unable to load WebAssembly"})
+
+async function costs(){
+  const all=await (await fetch("results.json")).json()
+  function update(e){
+    if (e?.target===$("rows") && $("rows").value==="10000000") $("width").value="1024"
+    const dense=$("width").value==="1000000"
+    if(dense){$("rows").value="1000000";$("batches").value="0"}
+    $("batches").disabled=dense
+    const k=+$("batches").value, data=all[[$("rows").value,$("shape").value,$("width").value].join("-")]
+    const best=data.reduce((a,b)=>a.ms[k]<b.ms[k]?a:b)
+    const max=Math.max(...data.map(x=>x.ms[k]))
+    $("chart").replaceChildren()
+    for (const item of data) {
+      const line=document.createElement("div")
+      const bar=document.createElement("i")
+      bar.style.setProperty("--width",100*item.ms[k]/max+"%")
+      line.append(item.name,bar,item.ms[k].toLocaleString("en-US",{minimumFractionDigits:2,maximumFractionDigits:2})+" ms")
+      if(item===best) line.className="fastest"
+      $("chart").append(line)
+    }
+    $("finding").textContent=best.name+" took the least total time in this run. Windowjoin’s "+
+      (dense?"single warm query took ":"median warm query over 100 batches took ")+data[0].warm.toFixed(3)+" ms. "+
+      (dense?"The dense workload was measured once on 1M rows.":"Results vary with hardware and data layout.")
+  }
+  for(const id of ["rows","shape","width","batches"]) $(id).onchange=update
+  update()
+}
+costs().catch(()=>{$("chart").textContent="See raw measurements below."})
+
+function command(){
+  const file="windowjoin-0.1.0-py3-none-"+$("platform").value+".whl"
+  $("command").textContent="python -m pip install https://github.com/Bloodstride-Labs/windowjoin/releases/download/v0.1.0/"+file
+}
+$("platform").onchange=command
+$("clipboard").onclick=async()=>{
+  try {await navigator.clipboard.writeText($("command").textContent);$("clipboard").textContent="Copied"}
+  catch {const r=document.createRange();r.selectNodeContents($("command"));getSelection().removeAllRanges();getSelection().addRange(r);$("clipboard").textContent="Select & copy"}
+  setTimeout(()=>$("clipboard").textContent="Copy command",1800)
+}
+command()

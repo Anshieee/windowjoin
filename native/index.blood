@@ -1,0 +1,49 @@
+namespace windowjoin
+
+/// An owned, immutable snapshot for Blood callers.
+pub struct Index {
+    priv keys: Vec<i64>,
+    priv ticks: Vec<i64>,
+    priv ids: Vec<i64>,
+    priv count: u64,
+}
+
+@derive(Copy)
+pub struct InvalidInput { code: i64 }
+
+/// Build once. Empty validity means all rows are present.
+pub fn build(groups: [i64], times: [i64], valid: [u8], sorted: bool) -> Index fails { InvalidInput } {
+    let keys = Vec.filled<i64>(groups.len, 0)
+    let ids = Vec.filled<i64>(groups.len, 0)
+    let flag: u32 = if sorted { 1 } else { 0 }
+    let status = order(groups, times, valid, flag, mut keys, mut ids)
+    if status < 1 { fail InvalidInput { code: status } }
+    let n = status.to_u64() - 1
+    let ticks = Vec.filled<i64>(n, 0)
+    if gather(groups, times, ids[0..n], mut keys[0..n], mut ticks) != 1 {
+        fail InvalidInput { code: -1 }
+    }
+    Index { keys: move keys, ticks: move ticks, ids: move ids, count: n }
+}
+
+/// Fill an output slice per batch, sharing the index across calls.
+pub fn search(index: Index, groups: [i64], times: [i64], valid: [u8],
+              direction: u32, exact: bool, duplicates: u32, tolerance: u64,
+              mut out: [i64]) -> bool {
+    let n = index.count
+    let flag: u32 = if exact { 1 } else { 0 }
+    query(index.keys[0..n], index.ticks, index.ids[0..n], groups, times, valid,
+          direction, flag, duplicates, tolerance, mut out) == 1
+}
+
+test "owned index survives multiple batches" {
+    let groups: Vec<i64> = [7, 7, 2]
+    let times: Vec<i64> = [5, 1, 6]
+    let valid: Vec<u8> = []
+    let idx = build(groups, times, valid, false)?
+    let out = Vec.filled<i64>(3, -1)
+    assert search(idx, groups, times, valid, 0, true, 0, 0, mut out)
+    assert out[0] == 0 && out[1] == 1 && out[2] == 2
+    assert search(idx, groups, times, valid, 1, false, 0, 4, mut out)
+    assert out[0] == -1 && out[1] == 0 && out[2] == -1
+}

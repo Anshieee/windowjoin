@@ -1,0 +1,29 @@
+name: Match rules
+on:
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  measure:
+    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        n: [1000000, 10000000]
+    env:
+      PYTHONPATH: .
+      POLARS_MAX_THREADS: 4
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: '3.12'
+      - run: |
+          pip install -r benchmarks/requirements.txt
+          bash scripts/toolchain.sh
+          export PATH="$RUNNER_TEMP/blood/bin:$PATH"
+          python scripts/build.py
+          python benchmarks/modes.py ${{ matrix.n }}
+      - uses: actions/upload-artifact@v7
+        with:
+          name: modes-${{ matrix.n }}
+          path: benchmarks/modes-${{ matrix.n }}.json
