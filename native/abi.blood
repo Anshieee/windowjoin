@@ -7,11 +7,12 @@ pub fn export_packed_size(n: u64) -> u64 { packed_size(n) }
 pub fn export_extended_size(n: u64) -> u64 { extended_size(n) }
 
 /// Identify a valid packed snapshot. 1 = normal pages, 2 = extended
-/// pages, 3 = verified schedule. Never read a candidate that failed.
+/// pages, 3 = verified schedule, 4 = shuffled rounds. Only use successful builds.
 @export("wj_strategy")
 pub fn export_strategy(data: [i64]) -> i32 {
     if data.len < 4 { return -1 }
     if data[0] < 0 { return 3 }
+    if data[0] == 0 { return 4 }
     if data.len == packed_size(data[0].to_u64()) { 1 } else { 2 }
 }
 
