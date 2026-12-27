@@ -15,7 +15,7 @@ symbol or the closest sensor reading for a station. Keep the payload separate
 and gather only what you need. For SQL joins, [Iceblood](https://github.com/nicosuave/iceblood)
 already supports ASOF. See [prior work](docs/PRIOR_ART.md).
 
-## Install 0.2.0
+## Install 0.3.0
 
 Use **64-bit Python 3.10+ and an x86-64-v3 CPU**. The release includes Windows
 x64 and Linux x64 wheels tested on Windows Server 2022 and Ubuntu 24.04.
@@ -24,10 +24,10 @@ Choose the matching command. Packages are distributed via GitHub Releases.
 
 ```sh
 # Windows
-python -m pip install https://github.com/Bloodstride-Labs/windowjoin/releases/download/v0.2.0/windowjoin-0.2.0-py3-none-win_amd64.whl
+python -m pip install https://github.com/Bloodstride-Labs/windowjoin/releases/download/v0.3.0/windowjoin-0.3.0-py3-none-win_amd64.whl
 
 # Linux
-python -m pip install https://github.com/Bloodstride-Labs/windowjoin/releases/download/v0.2.0/windowjoin-0.2.0-py3-none-linux_x86_64.whl
+python -m pip install https://github.com/Bloodstride-Labs/windowjoin/releases/download/v0.3.0/windowjoin-0.3.0-py3-none-linux_x86_64.whl
 ```
 
 NumPy is a dependency. For Arrow use `python -m pip install "pyarrow>=16"`.
@@ -59,50 +59,51 @@ for offset, rows in idx.chunks([7, 3, 7], [15, 9, 41], size=2):
 - An index retains at most 24 bytes per input row in column storage. Share it
   across readers. Size query chunks to bound conversion and output memory.
 
-## What changed in 0.2.0
+## Signed groups in 0.3.0
 
-For time-ordered events with compact group codes, Blood writes the time offset
-and original row position into a single word in a per-group page. The builder
-skips the full row sort and gather. Dense, time-ordered probes can walk each
-group once. If time goes backward in a batch, the remaining rows switch to
-binary search. Each reader owns its cursors.
+Pass your signed int64 group IDs directly. Blood now builds a bounded mapping
+for time-ordered snapshots with widely spaced keys. It checks the entire
+key on a hit, so a new ID that shares a slot with a known group still misses.
+The same mapping is reused by every query. No Python recoding is needed.
 
-Use the default constructor with interleaved groups. Check `idx.layout` and
-`idx.nbytes` to see which representation was selected and how much it retains.
-The packed path needs at least 4,096 rows, no validity buffer, nonnegative
-codes below `min(4096, N // 128)` and a time span that fits alongside
-the row ID. Arbitrary signed keys, wider time spans, missing rows, unsorted
-histories and explicit `sorted=True` use the general column layout.
+```python
+import numpy as np
+from windowjoin import Index
 
-Read the [complete API and native examples](docs/API.md) for sorted inputs,
-timestamp units, overflow, memory bounds and threading.
+t = np.arange(100_000, dtype=np.int64)
+station = (t % 128) * 104729 - 1000001
+idx = Index(station, t)
+assert idx.layout == "packed"
+assert idx.query([-1000001, -895272, 17], [256, 256, 256]).tolist() == [256, 129, -1]
+```
 
-## First-batch performance
+Packing requires 4,096 or more chronological rows, no validity buffer,
+a bounded tick span and at most `min(4096, N // 128)` groups. The general
+column implementation preserves semantics on other histories, including
+unsorted data. Use `idx.layout` and `idx.nbytes` to inspect the result.
+See the [API and storage limits](docs/API.md#packed-chronological-snapshots).
 
-Median total milliseconds across five fresh snapshots, including conversion,
-construction and the first backward query. Both inputs are time-ordered.
-Each row compares all libraries on the same runner. The previous release
-was rerun alongside 0.2.0. Absolute times vary between machines.
+## First batch with widely spaced signed group IDs
 
-| History / probes | Groups | 0.2.0 | 0.1.0 | pandas | Polars |
+Median total milliseconds over five fresh snapshots. Each row includes
+conversion, index creation and the first backward lookup on the same runner
+for all engines. Lower is better. The previous release was rerun from its
+published wheel. Compare numbers within a row, as hardware can vary.
+
+| History / probes | Groups | 0.3.0 | 0.2.0 | pandas | Polars |
 |---|---|---:|---:|---:|---:|
-| 1M / 1,024 | Uniform | **3.09** | 37.15 | 8.94 | 7.11 |
-| 1M / 1,024 | Skew | **4.47** | 15.90 | 13.80 | 17.88 |
-| 1M / 1M | Uniform | **19.45** | 166.97 | 31.92 | 28.34 |
-| 1M / 1M | Skew | **20.53** | 84.11 | 37.68 | 30.15 |
-| 10M / 1,024 | Uniform | **26.69** | 400.00 | 61.28 | 101.22 |
-| 10M / 1,024 | Skew | **35.75** | 322.36 | 60.47 | 182.43 |
+| 1M / 1,024 | Uniform | **3.56** | 84.38 | 10.93 | 9.41 |
+| 1M / 1,024 | Skew | **3.32** | 23.48 | 9.79 | 11.37 |
+| 1M / 1M | Uniform | **23.01** | 191.47 | 34.94 | 23.74 |
+| 1M / 1M | Skew | **17.81** | 78.90 | 29.98 | 22.16 |
+| 10M / 1,024 | Uniform | **23.82** | 1,002.05 | 42.29 | 79.15 |
+| 10M / 1,024 | Skew | **34.83** | 595.95 | 47.20 | 146.20 |
 
-**Group codes matter.** Relabeling the 1M uniform groups with widely spaced
-signed codes kept every expected match but switched Windowjoin to the column
-builder. With 1M probes Polars won in 27.33 ms, pandas took 31.32 ms and
-Windowjoin took 249.84 ms. Account for dictionary encoding if needed.
-
-For 10M uniform rows, the original warm protocol measured **27.39 ms** for
-construction versus 378.27 ms in 0.1.0. Sampled peak RSS fell from 505.3 to
-356.3 MiB. Sparse warm latency was similar at 0.232 versus 0.230 ms.
-For a million uniform probes on 1M rows, the single warm query fell from
-142.63 to 17.68 ms.
+The million-row dense comparison was close. Windowjoin took 23.01 ms
+and Polars 23.74 ms. With random full-width IDs, Polars took
+23.03 ms and Windowjoin 23.93 ms. With 65,536 groups, the
+column fallback took 215.73 ms and pandas took 53.14 ms.
+For a one-off dense join, measure with your own key distribution.
 
 [First-call ranges](benchmarks/FIRST.md) · [Release comparison](benchmarks/CHANGES.md) ·
 [1, 10 and 100 batches](benchmarks/RESULTS.md) · [Other match rules](benchmarks/MODES.md) ·

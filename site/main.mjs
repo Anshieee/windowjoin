@@ -41,13 +41,22 @@ async function costs(){
     if (e?.target===$("rows") && $("rows").value==="10000000") $("width").value="1024"
     const dense=$("width").value==="1000000"
     if(dense) $("rows").value="1000000"
-    const wide=$("shape").value==="wide", batches=$("batches")
-    if(wide || (dense && +batches.value>0)) batches.value="fresh"
-    batches.disabled=wide
+    const codes=$("codes").value, batches=$("batches")
+    const firstOnly=codes==="irregular" || codes==="many"
+    $("shape").disabled=codes==="many"
+    if(codes==="many") $("shape").value="uniform"
+    if(firstOnly || (dense && +batches.value>0)) batches.value="fresh"
+    batches.disabled=firstOnly
     for(const opt of batches.options) opt.disabled=dense && +opt.value>0
     const fresh=batches.value==="fresh", k=fresh?0:+batches.value
-    const key=[$("rows").value,wide?"uniform":$("shape").value,$("width").value].join("-")
-    const data=all[key+(wide?"-wide":fresh?"-fresh":"")]
+    const key=[$("rows").value,$("shape").value,$("width").value,codes].join("-")
+    const data=all[key+(fresh?"-fresh":"")]
+    $("layout").textContent={
+      compact:"Packed · 1,024 small integer codes address group pages directly.",
+      wide:"Packed · 1,024 signed codes spaced 104,729 apart. Blood checks each full key before using a slot.",
+      irregular:"Packed · A bounded dictionary handles random 64-bit IDs, including both signed endpoints. First-call trials only.",
+      many:"Columns · 65,536 groups exceed the packed layout’s capacity. This control changes group count and uses uniform first-call trials only."
+    }[codes]
     const best=data.reduce((a,b)=>a.ms[k]<b.ms[k]?a:b)
     const max=Math.max(...data.map(x=>x.ms[k]))
     $("chart").replaceChildren()
@@ -61,20 +70,20 @@ async function costs(){
     }
     const winner=best.name+" took the least total time in this run. "
     $("finding").textContent=winner+(fresh
-      ? "Bars show median totals for five fresh snapshots. Windowjoin 0.2.0 took "+data[0].build.toFixed(3)+
+      ? "Bars show median totals for five fresh snapshots. Windowjoin 0.3.0 took "+data[0].build.toFixed(3)+
         " ms to build and "+data[0].query.toFixed(3)+" ms for its first query, measured as separate medians. "+
-        (wide?"The same events use widely spaced signed group codes.":"The last bar is the previous release.")
+        "The last bar shows the previous release."
       : "Windowjoin’s "+(dense?"single warm query took ":"median warm query over 100 batches took ")+
         data[0].warm.toFixed(3)+" ms. Each total includes setup once.")
   }
-  for(const id of ["rows","shape","width","batches"]) $(id).onchange=update
+  for(const id of ["rows","shape","width","codes","batches"]) $(id).onchange=update
   update()
 }
 costs().catch(()=>{$("chart").textContent="See raw measurements below."})
 
 function command(){
-  const file="windowjoin-0.2.0-py3-none-"+$("platform").value+".whl"
-  $("command").textContent="python -m pip install https://github.com/Bloodstride-Labs/windowjoin/releases/download/v0.2.0/"+file
+  const file="windowjoin-0.3.0-py3-none-"+$("platform").value+".whl"
+  $("command").textContent="python -m pip install https://github.com/Bloodstride-Labs/windowjoin/releases/download/v0.3.0/"+file
 }
 $("platform").onchange=command
 $("clipboard").onclick=async()=>{

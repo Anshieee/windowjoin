@@ -1,4 +1,4 @@
-# Windowjoin 0.2.0 API
+# Windowjoin 0.3.0 API
 
 ## Prepare a snapshot
 
@@ -116,9 +116,11 @@ The default builder can pack a snapshot when **all** of these conditions hold.
 - N is between 4,096 and 2³²−1 rows inclusive. There is no validity buffer
   and timestamps are globally nondecreasing. Masked arrays request the
   general path even if all mask bits are false.
-- Codes are integers in `[0, C)`, with `C = min(4096, floor(N / 128))`.
-  If you already have a shared dense dictionary, supply its codes. Include
-  encoding time in any comparison that requires constructing that dictionary.
+- There are at most `C = min(4096, floor(N / 128))` distinct groups. Keys
+  can be any signed int64 values. The dictionary must also satisfy the
+  bounded collision rule below. You can supply signed IDs directly, with
+  no dense recoding step. If you already have categorical codes, keep the
+  same dictionary on both sides.
 - With `b = ceil(log2(N))`, the last tick minus the first fits in
   `63 − b` bits. The check uses differences from the first tick, so an
   epoch far from zero is fine. At 10M rows the maximum span is 549,755,813,887
@@ -127,14 +129,37 @@ The default builder can pack a snapshot when **all** of these conditions hold.
 Blood appends each event to the next free slot of a 32-word group page.
 Each word combines a time offset and an original position. A directory orders
 the pages per group. This preserves stable duplicate order and avoids a full
-row permutation and gather. The builder reads the input once, then visits page
-owners to finalize the directory. With `P = ceil(N / 32) + C` it retains
-`8 × (round_up(4 + C + P, 32) + 32P)` bytes. Temporary cursor and owner arrays
-use 8(C + P) bytes. The layout is private to this version, not a file format.
+row permutation and gather. The builder selects among three ways of locating
+a group. Each produces the same immutable packed layout.
+
+1. Codes from zero through C−1 directly select their cursor.
+2. Wider codes can select slots using their low bits. The slot count is the
+   largest power of two no greater than C. Each occupied slot stores its full
+   signed key. If different keys select the same slot during the build,
+   the builder restarts with the dictionary. Unknown probe keys never match
+   through a shared low-bit pattern.
+3. The dictionary uses open addressing and checks the entire key. Each slot
+   stores a key and a one-based tag, so zero, −1 and both int64 endpoints
+   are usable as keys. The table contains S slots, the smallest power of two
+   at least 2C. Insertion examines at most 64 consecutive slots, wrapping at
+   the end. If this limit or the group count is exceeded, the general column
+   builder takes over. A probe missing from a successfully built dictionary
+   returns a miss.
+
+Construction can restart after a late wide key or collision. At most three
+linear packing attempts precede any general build. There is no allocation
+proportional to the numeric key range. With `P = ceil(N / 32) + C`, each packed
+snapshot reserves `8 × (round_up(5 + C + P, 32) + 32P + 2S)` bytes. The
+dictionary reservation is at most 128 KiB, including on the direct path.
+Temporary cursor and page-owner arrays use 8(C + P) bytes. Rebuild packed
+buffers from source when upgrading. Their contents are private to the
+library version.
 
 Independent probes binary-search only their group. At least `floor(N / 8)`
 unmasked probes with nondecreasing endpoint times enable a sweep. Each call
-allocates its own C cursors (at most 32 KiB). The first decrease switches
+allocates its own C cursors (at most 32 KiB). For wide keys the output
+buffer temporarily holds the resolved group positions. No additional
+probe-sized mapping array is needed. The first decrease switches
 the remainder to independent searches. The common ordered backward case
 takes O(N + B + C) time for B probes. Strict nearest and explicit duplicate
 overrides can require additional binary searches. Narrow ranges late in

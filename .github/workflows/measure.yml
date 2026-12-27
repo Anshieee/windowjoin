@@ -23,6 +23,7 @@ jobs:
       PYTHONPATH: .
       POLARS_MAX_THREADS: 4
       QUICK: ${{ inputs.quick }}
+      WJ_FIRST: results/first
     steps:
       - uses: actions/checkout@v7
       - uses: actions/setup-python@v7
@@ -46,13 +47,17 @@ jobs:
               python benchmarks/first.py "$engine" "$N" "$SHAPE" "$b" 5
             done
           done
-          if [ "$SHAPE" = uniform ]; then
+          labels="wide irregular"
+          if [ "$SHAPE" = uniform ] && [ "$QUICK" != true ]; then labels="$labels many"; fi
+          for keys in $labels; do
+            export WJ_KEYS="$keys"
             for b in $widths; do
+              PYTHONPATH="$RUNNER_TEMP/previous" python benchmarks/first.py windowjoin "$N" "$SHAPE" "$b" 5
               for engine in windowjoin pandas polars; do
-                WJ_WIDE=1 python benchmarks/first.py "$engine" "$N" "$SHAPE" "$b" 5
+                python benchmarks/first.py "$engine" "$N" "$SHAPE" "$b" 5
               done
             done
-          fi
+          done
       - name: Compare all engines on this runner
         if: inputs.quick != true
         run: |
@@ -60,8 +65,13 @@ jobs:
             if [ "$N" = 10000000 ] && [ "$b" = 1000000 ]; then continue; fi
             count=100
             if [ "$b" = 1000000 ]; then count=1; fi
-            WJ_RESULTS=benchmarks/previous PYTHONPATH="$RUNNER_TEMP/previous" python benchmarks/measure.py windowjoin "$N" "$SHAPE" "$b" "$count"
+            WJ_RESULTS=results/previous PYTHONPATH="$RUNNER_TEMP/previous" python benchmarks/measure.py windowjoin "$N" "$SHAPE" "$b" "$count"
+            WJ_KEYS=wide WJ_RESULTS=results/previous PYTHONPATH="$RUNNER_TEMP/previous" python benchmarks/measure.py windowjoin "$N" "$SHAPE" "$b" "$count"
+            for engine in windowjoin pandas polars; do
+              WJ_KEYS=wide WJ_RESULTS=results/raw python benchmarks/measure.py "$engine" "$N" "$SHAPE" "$b" "$count"
+            done
           done
+          export WJ_RESULTS=results/raw
           for engine in windowjoin pandas polars duckdb iceblood; do
             python benchmarks/measure.py "$engine" "$N" "$SHAPE" 1024 100
             if [ "$N" = 1000000 ]; then
@@ -71,7 +81,4 @@ jobs:
       - uses: actions/upload-artifact@v7
         with:
           name: result-${{ matrix.rows }}-${{ matrix.shape }}
-          path: |
-            benchmarks/raw/*-${{ matrix.rows }}-${{ matrix.shape }}-*.json
-            benchmarks/previous/*-${{ matrix.rows }}-${{ matrix.shape }}-*.json
-            benchmarks/first/*-${{ matrix.rows }}-${{ matrix.shape }}-*.json
+          path: results/

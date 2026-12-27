@@ -8,7 +8,7 @@ from time import perf_counter_ns
 import numpy as np
 
 __all__ = ["Index"]
-__version__ = "0.2.0"
+__version__ = "0.3.0"
 _EXT = {"win32": ".dll", "darwin": ".dylib"}.get(sys.platform, ".so")
 _lib = C.CDLL(str(Path(__file__).with_name("_windowjoin" + _EXT)))
 _slice = [C.c_void_p, C.c_size_t]

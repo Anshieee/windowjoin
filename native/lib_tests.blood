@@ -53,6 +53,69 @@ test "a failed compact build never returns a partial snapshot" {
     assert pack(g, t, mut data) == 1
     t[18] = 0
     g[4095] = -1
+    assert pack(g, t, mut data) == 2
+    for j in 0..33u64 { g[j] = j.to_i64() }
     assert pack(g, t, mut data) == 1
     assert pack(g, t, mut data[0..50]) == -1
+}
+
+test "signed dictionary checks equality and bounds collision chains" {
+    let n = 16384u64
+    let keys = Vec.filled<i64>(n, -1)
+    let ticks = Vec.filled<i64>(n, 0)
+    let mask = slots(capacity(n)) - 1
+    // The final bucket forces a wrap to slot zero. Fill exactly the maximum
+    // probe chain, then try one more distinct key with the same hash.
+    let found: u64 = 0
+    let missing: i64 = 0
+    for i in 1000000..1100000u64 {
+        let key = i.to_i64() << 8
+        if bucket(key, mask) == mask {
+            if found == 64 {
+                missing = key
+                break
+            }
+            keys[found] = key
+            found += 1
+        }
+    }
+    assert found == 64 && missing != 0
+    for i in 64..n { keys[i] = keys[0] }
+    let data = Vec.filled<i64>(packed_size(n), 0)
+    assert pack(keys, ticks, mut data) == 2
+    let q: Vec<i64> = [keys[0], keys[63], missing]
+    let empty: Vec<u8> = []
+    let out = Vec.filled<i64>(3, 0)
+    assert probe(data, q, ticks[0..3], empty, 0, 1, 0, 0, mut out) == 1
+    assert out[0] == 16383 && out[1] == 63 && out[2] == -1
+    keys[n - 1] = missing
+    assert pack(keys, ticks, mut data) == 1
+    let idx = build(keys, ticks, empty, false)?
+    assert !idx.ids.is_empty()
+    assert search(idx, q, ticks[0..3], empty, 0, true, 0, 0, mut out)
+    assert out[0] == 16382 && out[1] == 63 && out[2] == 16383
+}
+
+test "projected labels verify full keys before and after a late collision" {
+    let n = 8193u64
+    let g = Vec.filled<i64>(n, 0)
+    let t = Vec.filled<i64>(n, 0)
+    for i in 0..n {
+        g[i] = (i % 10).to_i64() - 32
+        t[i] = i.to_i64()
+    }
+    let data = Vec.filled<i64>(packed_size(n), 0)
+    let empty: Vec<u8> = []
+    let q: Vec<i64> = [-32, 32, 0, -23, -31]
+    let times = Vec.filled<i64>(5, 8192)
+    let out = Vec.filled<i64>(5, 0)
+    assert pack(g, t, mut data) == 2
+    assert data[4 + capacity(n)] < 0
+    assert probe(data, q, times, empty, 0, 1, 0, std.u64.MAX, mut out) == 1
+    assert out[0] == 8190 && out[1] == -1 && out[2] == -1 && out[3] == 8189 && out[4] == 8191
+    g[n - 1] = 32
+    assert pack(g, t, mut data) == 2
+    assert data[4 + capacity(n)] > 0
+    assert probe(data, q, times, empty, 0, 1, 0, std.u64.MAX, mut out) == 1
+    assert out[0] == 8190 && out[1] == 8192 && out[2] == -1 && out[3] == 8189 && out[4] == 8191
 }
