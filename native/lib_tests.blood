@@ -162,3 +162,31 @@ test "expanded pages keep the original position after a station changes order" {
     let wide = build(g, t, valid, false)?
     assert !wide.ids.is_empty()
 }
+
+test "rotated rounds, reverse probes, partial rounds and invalid visits" {
+    let p = 4096u64
+    let n = p * 16 + 13
+    let groups = Vec.filled<i64>(n, 0)
+    let times = Vec.filled<i64>(n, 0)
+    for i in 0..n {
+        groups[i] = ((i + i / p) % p).to_i64() * 104729 - 1000001
+        times[i] = i.to_i64()
+    }
+    let valid: Vec<u8> = []
+    let idx = build(groups, times, valid, false)?
+    assert idx.keys[0] == 0
+    let out = Vec.filled<i64>(n, 0)
+    assert search(idx, groups, times, valid, 0, true, 0, std.u64.MAX, mut out)
+    for i in 0..n { assert out[i] == i.to_i64() }
+    let keys: Vec<i64> = [groups[0], groups[n - 1], groups[0], std.i64.MIN]
+    let ticks: Vec<i64> = [n.to_i64(), 0, 0, std.i64.MAX]
+    assert search(idx, keys, ticks, valid, 0, true, 0, std.u64.MAX, mut out[0..4])
+    assert out[0] == (p * 16 - 15).to_i64() && out[1] == -1 && out[2] == 0 && out[3] == -1
+    assert search(idx, keys, ticks, valid, 1, false, 0, std.u64.MAX, mut out[0..4])
+    assert out[0] == -1 && out[1] == 28 && out[2] == 8191 && out[3] == -1
+    groups[n - 1] = groups[n - 2]
+    let other = build(groups, times, valid, false)?
+    assert other.keys[0] > 0
+    assert search(other, groups, times, valid, 0, true, 0, 0, mut out)
+    assert out[n - 1] == (n - 1).to_i64()
+}
