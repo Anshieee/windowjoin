@@ -15,6 +15,24 @@ ENGINE, SIZE, SHAPE, WIDTH, COUNT = sys.argv[1:]
 N, B, K = int(SIZE), int(WIDTH), int(COUNT)
 SKEW = SHAPE == "skew"
 SEED = 31415
+KEYS = os.getenv("WJ_KEYS", "compact")
+if KEYS not in ("compact", "wide", "irregular"):
+    raise ValueError(KEYS)
+if KEYS == "irregular":
+    labels = np.random.default_rng(61073).integers(-(2**63), 2**63, 1024, dtype=np.int64)
+    labels[:3] = [-(2**63), 2**63 - 1, 0]
+    assert len(np.unique(labels)) == len(labels)
+
+
+def relabel(codes):
+    # Apply the same injective change to both inputs outside conversion.
+    # The oracle uses the original codes. Any internal mapping is timed.
+    if KEYS == "wide":
+        return codes * 104729 - 1000001
+    if KEYS == "irregular":
+        return labels[codes]
+    return codes
+
 SQL = """SELECT probes.qid, history.rid
 FROM probes ASOF LEFT JOIN history
 ON probes.g = history.g AND probes.t >= history.t
@@ -38,7 +56,7 @@ def batch(k):
         hit = np.where(g == 0, i - (i % 10 == 9), i - (i - first) % 10230)
     else:
         hit = i - (i - g) % 1024
-    return dict(t=t, g=g, qid=np.arange(B, dtype=np.int64)), np.maximum(hit, -1)
+    return dict(t=t, g=relabel(g), qid=np.arange(B, dtype=np.int64)), np.maximum(hit, -1)
 
 
 def configure():
@@ -117,7 +135,7 @@ def main():
     probe = convert(dict(t=tiny, g=tiny, qid=tiny))
     np.testing.assert_array_equal(run(build(sample) if build else sample, probe), tiny)
     row = np.arange(N, dtype=np.int64)
-    right = dict(t=2 * row, g=groups(row), rid=row)
+    right = dict(t=2 * row, g=relabel(groups(row)), rid=row)
     thread = threading.Thread(target=monitor, daemon=True)
     thread.start()
     h, conversion = timed(convert, right)
@@ -151,8 +169,10 @@ def main():
                 validated_rows=K * B, python=platform.python_version(), cpu=cpu,
                 platform=platform.platform(), numpy=np.__version__, logical_cpus=os.cpu_count(),
                 run=os.getenv("GITHUB_RUN_ID"), revision=os.getenv("GITHUB_SHA"))
-    path = Path(os.getenv("WJ_RESULTS", "benchmarks/raw")) / f"{ENGINE}-{N}-{SHAPE}-{B}.json"
-    path.parent.mkdir(exist_ok=True)
+    meta.update(keys=KEYS, layout=h.layout if build else None, retained_bytes=h.nbytes if build else None)
+    prefix = "" if KEYS == "compact" else KEYS + "-"
+    path = Path(os.getenv("WJ_RESULTS", "benchmarks/raw")) / f"{prefix}{ENGINE}-{N}-{SHAPE}-{B}.json"
+    path.parent.mkdir(parents=True, exist_ok=True)
     path.write_text(json.dumps(meta, indent=2) + "\n")
 
 
