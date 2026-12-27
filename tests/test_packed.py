@@ -51,7 +51,7 @@ def test_eligibility_and_fallback():
         wrong = g.copy()
         wrong[-1] = bad
         idx = Index(wrong, t)
-        assert idx.layout == "columns"
+        assert idx.layout == "packed"
         assert idx.query([bad], [8191])[0] == 8191
     for last in (LO, HI, 30):
         wrong = t.copy()

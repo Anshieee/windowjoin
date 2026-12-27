@@ -53,6 +53,8 @@ test "a failed compact build never returns a partial snapshot" {
     assert pack(g, t, mut data) == 1
     t[18] = 0
     g[4095] = -1
+    assert pack(g, t, mut data) == 2
+    for j in 0..33u64 { g[j] = j.to_i64() }
     assert pack(g, t, mut data) == 1
     assert pack(g, t, mut data[0..50]) == -1
 }
