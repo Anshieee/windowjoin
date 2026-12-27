@@ -3,6 +3,18 @@ namespace windowjoin
 @export("wj_packed_size")
 pub fn export_packed_size(n: u64) -> u64 { packed_size(n) }
 
+@export("wj_extended_size")
+pub fn export_extended_size(n: u64) -> u64 { extended_size(n) }
+
+/// Identify a valid packed snapshot. 1 = normal pages, 2 = extended
+/// pages, 3 = verified schedule. Never read a candidate that failed.
+@export("wj_strategy")
+pub fn export_strategy(data: [i64]) -> i32 {
+    if data.len < 4 { return -1 }
+    if data[0] < 0 { return 3 }
+    if data.len == packed_size(data[0].to_u64()) { 1 } else { 2 }
+}
+
 @export("wj_pack")
 pub fn export_pack(g: [i64], t: [i64], mut data: [i64]) -> i32 {
     pack(g, t, mut data)

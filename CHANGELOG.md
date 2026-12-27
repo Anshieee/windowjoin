@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.4.0
+
+- Add a verified schedule for chronological panels with one event per group
+  in a repeating order. Keep the original ticks and infer row positions
+  from each group's offset. Partial rounds and repeated ticks are supported.
+- Add eight-row pages for changing group order and up to 65,536 groups on
+  sufficiently large inputs. Retain standard pages and the column fallback.
+- Add Python `Index.strategy`, plus `wj_extended_size` and `wj_strategy` for C.
+  Rebuild packed buffers and obtain current sizes before upgrading callers.
+- Compare 0.3.0 and 0.4.0 on the same hosts, including irregular int64 keys,
+  repeated probes with 65,536 groups and a separate shuffled-visits control.
+  Update the benchmark explorer and show the selected index strategy.
+
 ## 0.3.0
 
 - Accept widely spaced signed int64 IDs in chronological packed indexes.

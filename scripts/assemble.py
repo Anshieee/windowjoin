@@ -25,7 +25,7 @@ sdist = source / "package-Linux" / f"{base}.tar.gz"
 with tarfile.open(sdist) as files:
     names = files.getnames()
     for name in ["native/package.blood", "native/lib.blood", "native/abi.blood", "native/index.blood",
-                 "native/packed.blood", "native/lib_tests.blood", "scripts/build.py",
+                 "native/packed.blood", "native/schedule.blood", "native/lib_tests.blood", "scripts/build.py",
                  "windowjoin/__init__.py"]:
         assert f"{base}/{name}" in names
 shutil.copyfile(sdist, target / sdist.name)

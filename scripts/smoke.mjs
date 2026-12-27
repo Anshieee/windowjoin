@@ -32,4 +32,25 @@ assert.equal(e.wj_pack(g, n, t, n, data, words), 2)
 column(g)[1] = 1n
 assert.equal(e.wj_probe(data, words, g, n, t, n, 0, 0, 0, 1, 0, 0n, out, n), 1)
 assert.ok(column(out).every((value,i) => value === (i===1 ? -1n : BigInt(i))))
+// Check both large chronological paths and a non-power-of-two schedule.
+const rows = 65536, normal = Number(e.wj_packed_size(BigInt(rows)))
+const expanded = Number(e.wj_extended_size(BigInt(rows)))
+const arena = e.blood_alloc((expanded + 3*rows)*8,8)
+const groups = arena + 8*expanded, times = groups + 8*rows, ids = times + 8*rows
+const big = p => new BigInt64Array(e.memory.buffer, p, rows)
+const left = big(groups), right = big(times)
+for(let i=0; i<rows; i++) {
+  left[i] = BigInt((i % 5021)*104729-1000001)
+  right[i] = BigInt(i)
+}
+assert.equal(e.wj_pack(groups,rows,times,rows,arena,normal),2)
+assert.equal(e.wj_strategy(arena,normal),3)
+assert.equal(e.wj_probe(arena,normal,groups,rows,times,rows,0,0,0,1,0,0n,ids,rows),1)
+assert.ok(big(ids).every((v,i)=>v===BigInt(i)))
+big(groups)[rows-2] = -75n
+assert.equal(e.wj_pack(groups,rows,times,rows,arena,normal),1)
+assert.equal(e.wj_pack(groups,rows,times,rows,arena,expanded),2)
+assert.equal(e.wj_strategy(arena,expanded),2)
+assert.equal(e.wj_probe(arena,expanded,groups,rows,times,rows,0,0,0,1,0,0n,ids,rows),1)
+assert.ok(big(ids).every((v,i)=>v===BigInt(i)))
 console.log("Browser kernel passed", process.argv[2])

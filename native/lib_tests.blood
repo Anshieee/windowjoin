@@ -119,3 +119,46 @@ test "projected labels verify full keys before and after a late collision" {
     assert probe(data, q, times, empty, 0, 1, 0, std.u64.MAX, mut out) == 1
     assert out[0] == 8190 && out[1] == 8192 && out[2] == -1 && out[3] == 8189 && out[4] == 8191
 }
+
+test "strided groups support partial rounds, repeated ticks and mixed probe order" {
+    let n = 65539u64
+    let g = Vec.filled<i64>(n, 0)
+    let t = Vec.filled<i64>(n, 0)
+    let labels: Vec<i64> = [std.i64.MIN, -1, 0, std.i64.MAX, 7]
+    for i in 0..n {
+        g[i] = labels[i % 5]
+        t[i] = (i / 10).to_i64()
+    }
+    let valid: Vec<u8> = []
+    let idx = build(g, t, valid, false)?
+    assert idx.keys[0] == -65539
+    let q: Vec<i64> = [7, -1, 0, std.i64.MAX, std.i64.MIN, 8]
+    let when: Vec<i64> = [6553, 0, 0, 6553, 1, 0]
+    let out = Vec.filled<i64>(6, 0)
+    assert search(idx, q, when, valid, 0, true, 0, 0, mut out)
+    assert out[0] == 65534 && out[1] == 6 && out[2] == 7
+    assert out[3] == 65538 && out[4] == 15 && out[5] == -1
+    assert search(idx, q, when, valid, 1, false, 0, 1, mut out)
+    assert out[0] == -1 && out[1] == 11 && out[2] == 12
+    assert out[3] == -1 && out[4] == 20 && out[5] == -1
+}
+
+test "expanded pages keep the original position after a station changes order" {
+    let n = 65536u64
+    let g = Vec.filled<i64>(n, 0)
+    let t = Vec.filled<i64>(n, 0)
+    for i in 0..n {
+        g[i] = (i % 8192).to_i64() - 1000000
+        t[i] = i.to_i64()
+    }
+    g[n - 2] = g[1]
+    let valid: Vec<u8> = []
+    let idx = build(g, t, valid, false)?
+    assert idx.keys.len() == extended_size(n)
+    let out = Vec.filled<i64>(n, 0)
+    assert search(idx, g, t, valid, 0, true, 0, 0, mut out)
+    for i in 0..n { assert out[i] == i.to_i64() }
+    g[n - 1] = std.i64.MIN
+    let wide = build(g, t, valid, false)?
+    assert !wide.ids.is_empty()
+}

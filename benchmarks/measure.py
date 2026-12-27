@@ -16,15 +16,23 @@ N, B, K = int(SIZE), int(WIDTH), int(COUNT)
 SKEW = SHAPE == "skew"
 SEED = 31415
 KEYS = os.getenv("WJ_KEYS", "compact")
-CARDINALITY = 65536 if KEYS == "many" else 1024
-if KEYS == "many" and SKEW:
-    raise ValueError("The high-cardinality control uses uniform groups")
-if KEYS not in ("compact", "wide", "irregular", "many"):
+CARDINALITY = 65536 if KEYS in ("many", "shuffled") else 1024
+if CARDINALITY == 65536 and SKEW:
+    raise ValueError("The high-cardinality workloads use uniform groups")
+if KEYS not in ("compact", "wide", "irregular", "many", "shuffled"):
     raise ValueError(KEYS)
-if KEYS == "irregular":
-    labels = np.random.default_rng(61073).integers(-(2**63), 2**63, 1024, dtype=np.int64)
+if KEYS in ("irregular", "shuffled"):
+    labels = np.random.default_rng(61073).integers(-(2**63), 2**63, CARDINALITY, dtype=np.int64)
     labels[:3] = [-(2**63), 2**63 - 1, 0]
     assert len(np.unique(labels)) == len(labels)
+if KEYS == "shuffled":
+    # Each round visits every station once in a new order. The independent
+    # reference knows the original offset of each visit, including partial rounds.
+    rounds = (N + CARDINALITY - 1) // CARDINALITY
+    visits = np.random.default_rng(4109).permuted(
+        np.broadcast_to(np.arange(CARDINALITY, dtype=np.int64), (rounds, CARDINALITY)), axis=1)
+    offsets = np.empty_like(visits)
+    offsets[np.arange(rounds)[:, None], visits] = np.arange(CARDINALITY)
 
 
 def relabel(codes):
@@ -32,7 +40,7 @@ def relabel(codes):
     # The oracle uses the original codes. Any internal mapping is timed.
     if KEYS in ("wide", "many"):
         return codes * 104729 - 1000001
-    if KEYS == "irregular":
+    if KEYS in ("irregular", "shuffled"):
         return labels[codes]
     return codes
 
@@ -43,6 +51,8 @@ ORDER BY probes.qid"""
 
 
 def groups(i):
+    if KEYS == "shuffled":
+        return visits.ravel()[i]
     if SKEW:
         return np.where(i % 10 == 9, (i // 10) % 1023 + 1, 0)
     return i % CARDINALITY
@@ -54,7 +64,12 @@ def batch(k):
     g = groups(rng.integers(0, N, B, dtype=np.int64))
     # Independent closed form. Each cold group recurs every 10,230 rows.
     i = np.minimum(t // 2, N - 1)
-    if SKEW:
+    if KEYS == "shuffled":
+        block = np.maximum(i // CARDINALITY, 0)
+        candidate = block * CARDINALITY + offsets[block, g]
+        earlier = (block - 1) * CARDINALITY + offsets[np.maximum(block - 1, 0), g]
+        hit = np.where(candidate <= i, candidate, earlier)
+    elif SKEW:
         first = (g - 1) * 10 + 9
         hit = np.where(g == 0, i - (i % 10 == 9), i - (i - first) % 10230)
     else:
@@ -172,7 +187,8 @@ def main():
                 validated_rows=K * B, python=platform.python_version(), cpu=cpu,
                 platform=platform.platform(), numpy=np.__version__, logical_cpus=os.cpu_count(),
                 run=os.getenv("GITHUB_RUN_ID"), revision=os.getenv("GITHUB_SHA"))
-    meta.update(keys=KEYS, layout=h.layout if build else None, retained_bytes=h.nbytes if build else None)
+    meta.update(keys=KEYS, layout=h.layout if build else None, retained_bytes=h.nbytes if build else None,
+                strategy=getattr(h, "strategy", h.layout) if build else None)
     prefix = "" if KEYS == "compact" else KEYS + "-"
     path = Path(os.getenv("WJ_RESULTS", "benchmarks/raw")) / f"{prefix}{ENGINE}-{N}-{SHAPE}-{B}.json"
     path.parent.mkdir(parents=True, exist_ok=True)

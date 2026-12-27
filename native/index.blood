@@ -16,9 +16,13 @@ pub fn build(groups: [i64], times: [i64], valid: [u8], sorted: bool) -> Index fa
     if groups.len != times.len { fail InvalidInput { code: -1 } }
     let words = packed_size(groups.len)
     if !sorted && valid.len == 0 && words != 0 {
-        let data = Vec.filled<i64>(words, 0)
-        if pack(groups, times, mut data) == 2 {
-            return Index { keys: move data, ticks: [], ids: [], count: groups.len }
+        for size in [words, extended_size(groups.len)] {
+            if size != 0 {
+                let data = Vec.filled<i64>(size, 0)
+                if pack(groups, times, mut data) == 2 {
+                    return Index { keys: move data, ticks: [], ids: [], count: groups.len }
+                }
+            }
         }
     }
     let keys = Vec.filled<i64>(groups.len, 0)

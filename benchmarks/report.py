@@ -6,11 +6,11 @@ from statistics import median
 
 root = Path(__file__).resolve().parents[1]
 bench = root / "benchmarks"
-previous, release = "0.2.0", "0.3.0"
+previous, release = "0.3.0", "0.4.0"
 names = dict(windowjoin="Windowjoin", pandas="pandas", polars="Polars", duckdb="DuckDB",
-             iceblood="Iceblood", previous="Windowjoin 0.2.0")
+             iceblood="Iceblood", previous="Windowjoin 0.3.0")
 labels = dict(compact="Compact codes", wide="Wide signed codes", irregular="Irregular int64 codes",
-              many="65,536 distinct signed codes")
+              many="65,536 signed codes", shuffled="65,536 irregular codes, shuffled visits")
 workloads = [(n, shape, b) for n, shape, b in product((10**6, 10**7), ("uniform", "skew"),
              (1024, 10**6)) if b == 1024 or n == 10**6]
 runs, revisions = set(), set()
@@ -40,7 +40,7 @@ for folder in ("first", "raw", "previous"):
             assert r["peak_tree_rss_bytes"] > 0
             warm[key] = r
 assert len(runs) == len(revisions) == 1
-assert len(fresh) == 96 and len(warm) == 60
+assert len(fresh) == 108 and len(warm) == 96
 
 first = ["# First call on a newly built snapshot", "",
          "Five trials per cell in milliseconds. Median totals include conversion, construction "
@@ -53,7 +53,7 @@ changes = ["# Windowjoin release comparison", "",
            "Same-runner measurements. Times are milliseconds. The build includes ordering. "
            "The dense warm query has one sample per release. Fresh totals are medians of "
            "five separate trials. Retained memory counts only the index buffers.", "",
-           "| Workload | Version | Layout | Build | Warm query | Index MiB | Peak RSS MiB | Fresh total |",
+           "| Workload | Version | Strategy | Build | Warm query | Index MiB | Peak RSS MiB | Fresh total |",
            "|---|---|---|---:|---:|---:|---:|---:|"]
 web = {}
 
@@ -64,8 +64,8 @@ def fresh_costs(record):
     return [*phases, median(totals), min(totals), max(totals)]
 
 
-for codes, (n, shape, b) in product(("wide", "compact", "irregular", "many"), workloads):
-    if codes == "many" and shape != "uniform":
+for codes, (n, shape, b) in product(("irregular", "many", "shuffled", "wide", "compact"), workloads):
+    if codes in ("many", "shuffled") and shape != "uniform":
         continue
     title = f"{labels[codes]} · {n // 10**6}M rows · {shape} · {b:,} probes"
     engines = list(names) if codes == "compact" else ["windowjoin", "pandas", "polars", "previous"]
@@ -77,20 +77,24 @@ for codes, (n, shape, b) in product(("wide", "compact", "irregular", "many"), wo
     items = []
     for engine in engines:
         r = fresh[(*base, engine)]
-        assert r["groups"] == (65536 if codes == "many" else 1024)
+        assert r["groups"] == (65536 if codes in ("many", "shuffled") else 1024)
         assert r["version"] == fresh[n, shape, b, "compact", engine]["version"]
         if engine in ("windowjoin", "previous"):
-            packed = codes == "compact" or (engine == "windowjoin" and codes != "many")
+            packed = engine == "windowjoin" or codes not in ("many", "shuffled")
             assert r["layout"] == ("packed" if packed else "columns")
+            if engine == "windowjoin":
+                strategy = "extended" if codes == "shuffled" else "pages" if shape == "skew" else "schedule"
+                assert r["strategy"] == strategy, (key, r["strategy"])
         costs = fresh_costs(r)
         first.append("| " + names[r["engine"]] + " " + r["version"] + " | " +
                      " | ".join(f"{v:.4f}" for v in costs[:5]) +
                      f" | {costs[5]:.3f}–{costs[6]:.3f} |")
         items.append(dict(name="v" + previous if engine == "previous" else names[engine],
-                          ms=[round(costs[4], 5)], build=round(costs[1], 5), query=round(costs[3], 5)))
+                          ms=[round(costs[4], 5)], build=round(costs[1], 5), query=round(costs[3], 5),
+                          strategy=r["strategy"], retained=r["retained_bytes"]))
     first.append("")
     web[key + "-fresh"] = items
-    if codes not in ("wide", "compact"):
+    if codes == "shuffled":
         continue
     assert len({warm[(*base, e)]["cpu"] for e in engines}) == 1
     rows = {}
@@ -101,6 +105,7 @@ for codes, (n, shape, b) in product(("wide", "compact", "irregular", "many"), wo
         r = warm[(*base, engine)]
         f = fresh[(*base, engine)]
         assert r["version"] == f["version"] and r["layout"] == f["layout"]
+        assert r["strategy"] == f["strategy"]
         setup = [r[k] / 1e6 for k in ("right_conversion_ns", "right_sort_ns", "index_ns")]
         query = [q / 1e6 for c, q in r["samples"]]
         convert = [c / 1e6 for c, q in r["samples"]]
@@ -112,7 +117,7 @@ for codes, (n, shape, b) in product(("wide", "compact", "irregular", "many"), wo
                       f" | {peak:.1f} |")
         if engine in ("windowjoin", "previous"):
             assert f["retained_bytes"] == r["retained_bytes"]
-            changes.append(f"| {title} | {r['version']} | {r['layout']} | {sum(setup[1:]):.3f} | "
+            changes.append(f"| {title} | {r['version']} | {r['strategy']} | {sum(setup[1:]):.3f} | "
                            f"{median(query):.3f} | {r['retained_bytes']/2**20:.2f} | {peak:.1f} | "
                            f"{fresh_costs(f)[4]:.3f} |")
     counts = [1, 10, 100] if b == 1024 else [1]
@@ -126,7 +131,9 @@ for codes, (n, shape, b) in product(("wide", "compact", "irregular", "many"), wo
         label = "—" if engine == "windowjoin" else str(parity) if parity <= len(total) else "outside run"
         report.append("| " + names[engine] + " | " + " | ".join(f"{v:.3f}" for v in values) + f" | {label} |")
         data.append(dict(name="v" + previous if engine == "previous" else names[engine],
-                         ms=[round(v, 5) for v in values], warm=round(q, 5), peak=round(peak, 1), ahead=label))
+                         ms=[round(v, 5) for v in values], warm=round(q, 5), peak=round(peak, 1), ahead=label,
+                         strategy=warm[(*base, engine)]["strategy"],
+                         retained=warm[(*base, engine)]["retained_bytes"]))
     web[key] = data
     report.append("")
 for filename, lines in [("RESULTS", report), ("FIRST", first), ("CHANGES", changes)]:
@@ -136,7 +143,7 @@ for filename, lines in [("RESULTS", report), ("FIRST", first), ("CHANGES", chang
 modes = ["# Other match rules and input order", "",
          "Medians of three independently checked warm queries, in milliseconds. "
          "SQL engines run single directional joins only. Setup and conversion are excluded.", "",
-         "| Rows | Rule | 0.2.0 | 0.3.0 | pandas | Polars | DuckDB | Iceblood |",
+         "| Rows | Rule | 0.3.0 | 0.4.0 | pandas | Polars | DuckDB | Iceblood |",
          "|---|---|---:|---:|---:|---:|---:|---:|"]
 ordering = ["", "## Preprocessing", "",
             "Milliseconds for individual builds. The separate NumPy time argsort excludes gathering.", "",
