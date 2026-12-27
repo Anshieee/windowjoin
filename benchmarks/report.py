@@ -6,12 +6,13 @@ from statistics import median
 
 root = Path(__file__).resolve().parents[1]
 bench = root / "benchmarks"
-previous, release = "0.4.0", "0.5.0"
+previous, release = "0.5.0", "0.6.0"
 names = dict(windowjoin="Windowjoin", pandas="pandas", polars="Polars", duckdb="DuckDB",
-             iceblood="Iceblood", previous="Windowjoin 0.4.0")
+             iceblood="Iceblood", previous="Windowjoin 0.5.0")
 labels = dict(compact="Compact codes", wide="Wide signed codes", irregular="Irregular int64 codes",
               many="65,536 signed codes", shuffled="65,536 irregular codes, shuffled visits",
-              random="65,536 irregular codes, sampling with replacement")
+              random="65,536 irregular codes, sampling with replacement",
+              iid="65,536 possible irregular codes, random from row zero")
 workloads = [(n, shape, b) for n, shape, b in product((10**6, 10**7), ("uniform", "skew"),
              (1024, 10**6)) if b == 1024 or n == 10**6]
 runs, revisions = set(), set()
@@ -41,7 +42,7 @@ for folder in ("first", "raw", "previous"):
             assert r["peak_tree_rss_bytes"] > 0
             warm[key] = r
 assert len(runs) == len(revisions) == 1
-assert len(fresh) == 120 and len(warm) == 108
+assert len(fresh) == 132 and len(warm) == 120
 
 first = ["# First call on a newly built snapshot", "",
          "Five trials per cell in milliseconds. Median totals include conversion, construction "
@@ -65,8 +66,8 @@ def fresh_costs(record):
     return [*phases, median(totals), min(totals), max(totals)]
 
 
-for codes, (n, shape, b) in product(("shuffled", "random", "irregular", "many", "wide", "compact"), workloads):
-    if codes in ("many", "shuffled", "random") and shape != "uniform":
+for codes, (n, shape, b) in product(("random", "iid", "shuffled", "irregular", "many", "wide", "compact"), workloads):
+    if codes in ("many", "shuffled", "random", "iid") and shape != "uniform":
         continue
     title = f"{labels[codes]} · {n // 10**6}M rows · {shape} · {b:,} probes"
     engines = list(names) if codes == "compact" else ["windowjoin", "pandas", "polars", "previous"]
@@ -78,14 +79,14 @@ for codes, (n, shape, b) in product(("shuffled", "random", "irregular", "many", 
     items = []
     for engine in engines:
         r = fresh[(*base, engine)]
-        assert r["groups"] == (65536 if codes in ("many", "shuffled", "random") else 1024)
+        assert r["groups"] == (65536 if codes in ("many", "shuffled", "random", "iid") else 1024)
         assert r["version"] == fresh[n, shape, b, "compact", engine]["version"]
         if engine in ("windowjoin", "previous"):
             assert r["layout"] == "packed"
-            if codes == "shuffled" and engine == "windowjoin":
+            if codes == "shuffled":
                 strategy = "rounds"
-            elif codes in ("shuffled", "random"):
-                strategy = "extended"
+            elif codes in ("random", "iid"):
+                strategy = "stream" if engine == "windowjoin" else "extended"
             else:
                 strategy = "pages" if shape == "skew" else "schedule"
             assert r["strategy"] == strategy, (key, engine, r["strategy"])
@@ -98,7 +99,7 @@ for codes, (n, shape, b) in product(("shuffled", "random", "irregular", "many", 
                           strategy=r["strategy"], retained=r["retained_bytes"]))
     first.append("")
     web[key + "-fresh"] = items
-    if codes == "random":
+    if codes == "iid":
         continue
     assert len({warm[(*base, e)]["cpu"] for e in engines}) == 1
     rows = {}
@@ -147,7 +148,7 @@ for filename, lines in [("RESULTS", report), ("FIRST", first), ("CHANGES", chang
 modes = ["# Other match rules and input order", "",
          "Medians of three independently checked warm queries, in milliseconds. "
          "SQL engines run single directional joins only. Setup and conversion are excluded.", "",
-         "| Rows | Rule | 0.4.0 | 0.5.0 | pandas | Polars | DuckDB | Iceblood |",
+         "| Rows | Rule | 0.5.0 | 0.6.0 | pandas | Polars | DuckDB | Iceblood |",
          "|---|---|---:|---:|---:|---:|---:|---:|"]
 ordering = ["", "## Preprocessing", "",
             "Milliseconds for individual builds. The separate NumPy time argsort excludes gathering.", "",

@@ -5,8 +5,8 @@
   "shape": "skew",
   "batch": 1024,
   "seed": 31415,
-  "run": "52100077792",
-  "revision": "2a03baff8cd4da4b75ce7de54d4a2b64e02ccbf3",
+  "run": "52105016470",
+  "revision": "45360797804ce7f6a939328fbd48ad78174a88fd",
   "sample_columns": [
     "right_conversion_ns",
     "constructor_ns",
@@ -15,34 +15,34 @@
   ],
   "samples": [
     [
-      242124,
+      387735,
       0,
-      76885,
-      9867332
+      147455,
+      16254566
     ],
     [
-      222181,
+      387704,
       0,
-      76341,
-      8721633
+      147155,
+      13549093
     ],
     [
-      217227,
+      352579,
       0,
-      76072,
-      11531859
+      164748,
+      17457374
     ],
     [
-      218754,
+      340596,
       0,
-      74633,
-      8136944
+      165379,
+      12643150
     ],
     [
-      228516,
+      376764,
       0,
-      75949,
-      7976870
+      168936,
+      12296232
     ]
   ],
   "keys": "irregular",
@@ -51,7 +51,7 @@
   "strategy": null,
   "retained_bytes": null,
   "python": "3.12.16",
-  "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
+  "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
   "logical_cpus": 4,
   "numpy": "2.5.5"
 }

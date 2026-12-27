@@ -1,4 +1,4 @@
-# Windowjoin 0.5.0 API
+# Windowjoin 0.6.0 API
 
 ## Prepare a snapshot
 
@@ -123,6 +123,7 @@ and zero are valid keys. Inspect `index.strategy` to see which path succeeded.
 | `schedule` | Repeated, verified order of unique groups, with an optional partial final round | Original tick array plus one position per group within a round |
 | `rounds` | Every complete round visits the same 4,096 to L distinct groups exactly once, in any order | One packed word for each group in each round |
 | `pages` | Up to C = min(4,096, floor(N/128)) groups | 32 events per page |
+| `stream` | Uneven visits, 32,768 to 65,536 groups, within the block limits below | Chronological records with per-group checkpoints |
 | `extended` | Up to L groups for N ≥ 65,536 after the standard allocation declines | 8 events per page |
 | `columns` | All other inputs, including `sorted=True` | Three stable ordered columns |
 
@@ -189,6 +190,49 @@ The retained directory, labels, round starts and matrix occupy
 construction uses two temporary arrays totaling 12L bytes. The builder
 rejects a shape that cannot fit. No extra matrix is allocated on query.
 
+#### Random visits with replacement
+
+When a group can occur repeatedly or be absent in a time window, the
+`stream` index can keep events in chronological order. It requires
+524,288 through 2³¹−1 rows, 32,768 through 65,536 distinct keys and the
+usual unmasked, ordered input. The builder can discover labels that first
+appear late in the history. A prepopulated dictionary is unnecessary.
+
+The index divides the history into blocks of 65,536 rows. The last block
+can be shorter. Each block has its own signed time origin. An event word
+holds a 31-bit tick delta, a 16-bit internal group ID and a 16-bit link to
+the previous visit within that block. The first visit links to itself.
+A checkpoint at each block end records the last original row for every
+group, carrying forward earlier positions across any number of empty blocks.
+The zero checkpoint represents a group with no prior event. Original
+positions in the public API remain zero-based.
+
+The builder checks the full key after each directory lookup. It declines
+this representation if a block spans more than 2³¹−1 ticks, a group
+appears more than 64 times within one block, or the bounded directory
+cannot resolve the keys. For example, a very hot group can select pages
+or columns. All declines preserve query semantics. Times can cross the
+int64 sign boundary or have very large gaps **between** blocks.
+
+For S blocks, independent queries binary-search the monotone last-visit
+checkpoints and walk at most 64 links per boundary. Strict nearest and
+explicit duplicate overrides can request additional boundaries. This
+needs O(log S + 64) time per boundary, without scanning empty blocks.
+
+A dense unmasked backward query can instead advance a chronological cursor
+in O(N + B) time. The sweep requires at least floor(N/8) probes, the first
+tick no later than the last, exact matches allowed, last-duplicate semantics
+and unlimited tolerance. Each reader uses a private 512 KiB last-position
+array and the output buffer as temporary group IDs. On the first time
+reversal the remaining probes use independent checkpoint searches. There
+is no shared reader state. Other modes use the checkpoint path directly.
+
+The Python and C entry points can build this layout using up to four
+disjoint Blood tasks. Local checkpoints are reconciled after all workers
+join. This correction matters for a group whose most recent visit belongs
+to a different partition. Queries run on the calling thread. The browser
+build runs tasks inline.
+
 #### Page indexes
 
 Each group owns a sequence of pages. Eight-row pages reduce unused space
@@ -225,8 +269,13 @@ words is `round_up(5 + K + Q, 32) + W × Q + 2 × S(K)`. Temporary cursor
 and owner arrays use 8(K + Q) bytes. The standard buffer reserves the greater
 of its page size (K=C, W=32) and `N + 3 + 2 × S(L)` words, using L=0 for
 short inputs. This reserves space for the schedule dictionary even if fewer
-groups are present. The extended buffer uses K=L and W=8. Failed attempts
-can add scans and allocations. The Python adapter discards a rejected buffer
+groups are present. The extended buffer uses K=L and W=8. For stream-sized
+inputs it reserves the greater of that page count in words and
+`98308 + N + 32769 × ceil(N / 65536)` words. The latter covers the
+dictionary, block time origins, checkpoints and records. Only one extended
+buffer is retained even when the stream attempt declines. Stream setup uses
+a temporary directory, bounded discovery buffers and 512 KiB of head state
+per active build task. Failed attempts can add scans and allocations. The Python adapter discards a rejected buffer
 before allocating the next one. Use `index.nbytes` for retained storage and
 the benchmark RSS for process peaks. Rebuild packed buffers on upgrade.
 
@@ -240,7 +289,7 @@ the columns retain 16N + 8V bytes. ID and group buffers alternate as
 permutations for at most 16 stable radix passes with 256 counters per pass,
 followed by a gather. Queries take O(B log(V+1)) with constant kernel scratch.
 
-Both builders require O(N) memory and do not spill. A query writes 8B result
+All builders require O(N) memory and do not spill. A query writes 8B result
 bytes. Budget separately for source columns, array headers, runtime allocations,
 masks, Arrow temporaries and up to 8B bytes per converted input column.
 
@@ -269,6 +318,16 @@ assert windowjoin.search(index, g, t, valid, 0, true, 0, std.u64.MAX, mut out)
 assert out[2] == 2
 ```
 
+For multi-core construction use `windowjoin.build_parallel` with
+`std.tasks.Tasks` in scope. The corresponding buffer-level call is
+`windowjoin.pack_parallel`. The ordinary `build` and `pack` remain serial.
+
+```blood
+let index = provide { std.tasks.PoolTasks } {
+    windowjoin.build_parallel(g, t, valid, false)?
+}
+```
+
 For finer control over allocations use the [Blood functions](../native/lib.blood)
 directly or the [generated C header](../windowjoin.h).
 The native interface takes signed int64 group and time slices. A validity
@@ -279,7 +338,7 @@ them to `wj_pack`. Status 2 means the buffer is ready to pass unchanged to
 `wj_probe`. Status 1 means discard it. Optionally retry `wj_pack` with
 `wj_extended_size(N)` words if nonzero, then use the column path on status 1.
 After a successful pack, `wj_strategy` returns 1 for standard pages, 2 for
-extended pages, 3 for a verified fixed schedule or 4 for shuffled rounds.
+extended pages, 3 for a verified fixed schedule, 4 for shuffled rounds or 5 for a stream.
 A negative status or trap is an error. Only use a buffer from a successful
 pack call in the same library version. `wj_probe` returns 1 on success.
 

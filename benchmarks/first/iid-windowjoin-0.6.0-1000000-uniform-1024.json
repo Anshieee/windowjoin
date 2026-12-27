@@ -1,0 +1,57 @@
+{
+  "engine": "windowjoin",
+  "version": "0.6.0",
+  "rows": 1000000,
+  "shape": "uniform",
+  "batch": 1024,
+  "seed": 31415,
+  "run": "52105016470",
+  "revision": "45360797804ce7f6a939328fbd48ad78174a88fd",
+  "sample_columns": [
+    "right_conversion_ns",
+    "constructor_ns",
+    "probe_conversion_ns",
+    "first_query_ns"
+  ],
+  "samples": [
+    [
+      1859,
+      14183751,
+      377,
+      265349
+    ],
+    [
+      981,
+      13453675,
+      384,
+      178232
+    ],
+    [
+      870,
+      12917921,
+      403,
+      162598
+    ],
+    [
+      1034,
+      12839568,
+      399,
+      168438
+    ],
+    [
+      1145,
+      12769245,
+      255,
+      160436
+    ]
+  ],
+  "keys": "iid",
+  "groups": 65536,
+  "layout": "packed",
+  "strategy": "stream",
+  "retained_bytes": 16340224,
+  "python": "3.12.16",
+  "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+  "logical_cpus": 4,
+  "numpy": "2.5.5"
+}
