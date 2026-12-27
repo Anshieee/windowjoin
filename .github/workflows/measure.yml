@@ -1,33 +1,18 @@
 name: Measure
 on:
   workflow_dispatch:
-    inputs:
-      engines:
-        description: JSON array of comparison engines
-        default: '["windowjoin","pandas","polars","duckdb","iceblood"]'
-        required: true
-      sizes:
-        description: Snapshot sizes
-        default: '[1000000,10000000]'
-        required: true
-      shapes:
-        description: Group distributions
-        default: '["uniform","skew"]'
-        required: true
 permissions:
   contents: read
 jobs:
   benchmark:
     runs-on: ubuntu-24.04
-    timeout-minutes: 100
+    timeout-minutes: 60
     strategy:
       fail-fast: false
       matrix:
-        engine: ${{ fromJSON(inputs.engines) }}
-        rows: ${{ fromJSON(inputs.sizes) }}
-        shape: ${{ fromJSON(inputs.shapes) }}
+        rows: [1000000, 10000000]
+        shape: [uniform, skew]
     env:
-      ENGINE: ${{ matrix.engine }}
       N: ${{ matrix.rows }}
       SHAPE: ${{ matrix.shape }}
       PYTHONPATH: .
@@ -38,18 +23,19 @@ jobs:
         with:
           python-version: '3.12'
       - run: pip install -r benchmarks/requirements.txt
-      - if: matrix.engine == 'windowjoin'
-        run: |
+      - run: |
           bash scripts/toolchain.sh
           export PATH="$RUNNER_TEMP/blood/bin:$PATH"
           python scripts/build.py
-      - run: |
-          python benchmarks/measure.py "$ENGINE" "$N" "$SHAPE" 1024 100
-          if [ "$N" = 1000000 ]; then
-            python benchmarks/measure.py "$ENGINE" "$N" "$SHAPE" 1000000 1
-          fi
+      - name: Compare all engines on this runner
+        run: |
+          for engine in windowjoin pandas polars duckdb iceblood; do
+            python benchmarks/measure.py "$engine" "$N" "$SHAPE" 1024 100
+            if [ "$N" = 1000000 ]; then
+              python benchmarks/measure.py "$engine" "$N" "$SHAPE" 1000000 1
+            fi
+          done
       - uses: actions/upload-artifact@v4
-        if: always()
         with:
-          name: result-${{ matrix.engine }}-${{ matrix.rows }}-${{ matrix.shape }}
-          path: benchmarks/raw/${{ matrix.engine }}-${{ matrix.rows }}-${{ matrix.shape }}-*.json
+          name: result-${{ matrix.rows }}-${{ matrix.shape }}
+          path: benchmarks/raw/*-${{ matrix.rows }}-${{ matrix.shape }}-*.json

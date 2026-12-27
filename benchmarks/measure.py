@@ -76,7 +76,7 @@ def configure():
         conn.register("history" if "rid" in x else "probes", pa.table(x))
 
     def run(h, q):
-        result = conn.execute(SQL)
+        result = conn.sql(SQL)
         table = result.to_arrow_table() if ENGINE == "duckdb" else result.arrow()
         return table.column(1).combine_chunks().fill_null(-1).to_numpy()
 
@@ -110,6 +110,12 @@ def monitor():
 
 def main():
     convert, build, run = configure()
+    # Resolve lazy imports (notably Arrow's pandas detection) and initialize
+    # the engine with a separate single-row example before measuring setup.
+    tiny = np.array([0], dtype=np.int64)
+    sample = convert(dict(t=tiny, g=tiny, rid=tiny))
+    probe = convert(dict(t=tiny, g=tiny, qid=tiny))
+    np.testing.assert_array_equal(run(build(sample) if build else sample, probe), tiny)
     row = np.arange(N, dtype=np.int64)
     right = dict(t=2 * row, g=groups(row), rid=row)
     thread = threading.Thread(target=monitor, daemon=True)
