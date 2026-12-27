@@ -1,5 +1,18 @@
 # Changelog
 
+## 0.5.0
+
+- Add the Blood `rounds` strategy for 4,096 to 65,536 irregular signed
+  groups visited once per complete round, in any order. Validate every
+  visit, support partial tails and preserve original row positions.
+- Use a bounded directory with full-key checks. Ordered backward probes
+  can use the current and previous round. Other probes use group-local
+  binary searches. Histories with changing visit counts keep the fallback.
+- Expose `Index.strategy == "rounds"` and C strategy code 4. Rebuild
+  native packed buffers on upgrade. Existing query signatures are unchanged.
+- Add shuffled reuse measurements, a sampling-with-replacement control,
+  updated comparison charts and a live 524,288-event browser example.
+
 ## 0.4.0
 
 - Add a verified schedule for chronological panels with one event per group

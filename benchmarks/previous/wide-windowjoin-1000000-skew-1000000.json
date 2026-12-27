@@ -1,34 +1,34 @@
 {
   "engine": "windowjoin",
-  "version": "0.3.0",
+  "version": "0.4.0",
   "rows": 1000000,
   "shape": "skew",
   "batch": 1000000,
   "seed": 31415,
-  "right_conversion_ns": 1132,
-  "index_ns": 8382804,
+  "right_conversion_ns": 716,
+  "index_ns": 3230899,
   "right_sort_ns": 0,
-  "peak_tree_rss_bytes": 153985024,
+  "peak_tree_rss_bytes": 154251264,
   "sample_columns": [
     "left_conversion_ns",
     "query_ns"
   ],
   "samples": [
     [
-      1392,
-      14636415
+      887,
+      16047666
     ]
   ],
   "validated_rows": 1000000,
   "python": "3.12.16",
-  "cpu": "AMD EPYC 9V74 80-Core Processor",
-  "platform": "Linux-7.0.0-1020-azure-x86_64-with-glibc2.39",
+  "cpu": "Intel(R) Xeon(R) 6975P-C",
+  "platform": "Linux-7.0.0-1018-aws-x86_64-with-glibc2.39",
   "numpy": "2.5.5",
   "logical_cpus": 4,
-  "run": "52097262027",
-  "revision": "db3546de42bb8fb5d3855d421d894614612ef7f0",
+  "run": "52100077792",
+  "revision": "2a03baff8cd4da4b75ce7de54d4a2b64e02ccbf3",
   "keys": "wide",
   "layout": "packed",
-  "retained_bytes": 9495296,
-  "strategy": "packed"
+  "retained_bytes": 10097176,
+  "strategy": "pages"
 }

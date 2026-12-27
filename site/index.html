@@ -20,7 +20,7 @@
   <main>
     <section class="wrap hero">
       <div class="copy">
-        <div class="eyebrow"><i></i>Bloodstride Labs <b>/</b> v0.4.0</div>
+        <div class="eyebrow"><i></i>Bloodstride Labs <b>/</b> v0.5.0</div>
         <h1>Index once.<br><em>Query often.</em></h1>
         <p>Find the closest event in each group. Windowjoin turns a fixed time series into a reusable index and returns the original row positions.</p>
         <div class="buttons"><a class="action" href="#install">Get started <span>↓</span></a><a class="action alt" href="#lookup">Try a lookup <span>→</span></a></div>
@@ -37,7 +37,11 @@
     <section id="lookup" class="wrap panel">
       <div class="eyebrow"><b>01</b> Playground</div>
       <h2>Which row matches?</h2>
-      <p>Move the probe along the timeline. The browser runs the Blood kernel against the same snapshot on every change.</p>
+      <p>Move the probe or select an event. Compare a small snapshot with duplicate timestamps to eight shuffled rounds of 65,536 stations. Both run locally in Blood via WebAssembly.</p>
+      <div class="demo-switch" role="group" aria-label="Example snapshot">
+        <button type="button" id="small" aria-pressed="true">12 events</button>
+        <button type="button" id="rounds" aria-pressed="false">524,288 events · shuffled</button>
+      </div>
       <div class="studio">
         <div class="controls">
           <label>Group<select id="group"><option value="0">Station A</option><option value="1">Station B</option></select></label>
@@ -46,6 +50,7 @@
           <label class="check"><input id="exact" type="checkbox" checked>Allow exact matches</label>
         </div>
         <div class="plot">
+          <div id="dataset"></div>
           <div class="readout"><label for="time">Probe at <output id="tick">52</output></label><strong id="answer" aria-live="polite">Loading…</strong></div>
           <div id="track"></div>
           <input id="time" type="range" min="0" max="100" value="52">
@@ -56,18 +61,18 @@
     </section>
     <section id="cost" class="wrap panel">
       <div class="eyebrow"><b>02</b> Benchmarks</div>
-      <h2>What changes at 65,536 groups?</h2>
-      <p>Compare a fixed station order with visits shuffled each round. The shuffled case also uses irregular 64-bit IDs. Each total includes conversion, construction and the selected backward queries.</p>
+      <h2>What if the order changes?</h2>
+      <p>Compare shuffled rounds with visits sampled at random. Both use the same 65,536 irregular signed IDs. Times include conversion, construction and the selected backward queries.</p>
       <div class="choices">
         <label>Snapshot<select id="rows"><option value="1000000">1M rows</option><option value="10000000" selected>10M rows</option></select></label>
-        <label>Group IDs<select id="codes"><option value="many">65,536 fixed</option><option value="shuffled">65,536 shuffled</option><option value="irregular">Irregular int64</option><option value="wide">Wide signed</option><option value="compact">Compact</option></select></label>
+        <label>Group IDs<select id="codes"><option value="shuffled">65,536 shuffled</option><option value="random">65,536 random</option><option value="many">65,536 fixed</option><option value="irregular">Irregular int64</option><option value="wide">Wide signed</option><option value="compact">Compact</option></select></label>
         <label>Distribution<select id="shape"><option value="uniform">Uniform</option><option value="skew">90% in one group</option></select></label>
         <label>Probes per batch<select id="width"><option value="1024">1,024</option><option value="1000000">1,000,000</option></select></label>
         <label>Measurement<select id="batches"><option value="fresh" selected>First call · 5 trials</option><option value="0">1 warm batch</option><option value="1">10 warm batches</option><option value="2">100 warm batches</option></select></label>
       </div>
       <dl class="metrics">
         <div><dt>Windowjoin total</dt><dd id="total">…</dd></div>
-        <div><dt>Compared with 0.3.0</dt><dd id="change">…</dd></div>
+        <div><dt>Compared with 0.4.0</dt><dd id="change">…</dd></div>
         <div><dt>Retained index</dt><dd id="memory">…</dd></div>
       </dl>
       <p id="layout"></p>

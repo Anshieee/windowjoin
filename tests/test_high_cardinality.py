@@ -28,7 +28,7 @@ def fixture(n, count, shuffle):
 @pytest.mark.parametrize("n,count,shuffle,expected", [
     (65536, 17, False, "schedule"), (65537, 37, False, "schedule"),
     (131079, 1024, False, "schedule"), (524317, 65536, False, "schedule"),
-    (524317, 65536, True, "extended"), (65539, 7609, True, "extended"),
+    (524317, 65536, True, "rounds"), (65539, 7609, True, "rounds"),
     (65537, 8193, True, "columns"),
 ])
 def test_strategies(n, count, shuffle, expected):
@@ -96,7 +96,7 @@ def test_high_cardinality_readers():
     keys, g, _ = fixture(524288, 65536, True)
     t = np.arange(len(g))
     index = Index(g, t)
-    assert index.strategy == "extended"
+    assert index.strategy == "rounds"
     with ThreadPoolExecutor(max_workers=3) as pool:
         for result in pool.map(lambda _: index.query(g, t), range(3)):
             np.testing.assert_array_equal(result, t)

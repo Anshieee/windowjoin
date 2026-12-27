@@ -1,0 +1,248 @@
+namespace windowjoin
+
+// A complete round visits every group exactly once, in any order. One
+// timestamp/position word per key per round makes each group a strided
+// column. No sorting, per-event key storage or per-group allocations.
+priv const MIN_ROUND: u64 = 4096
+priv const OFFSET_MASK: i64 = 65535
+
+@inline(always)
+priv fn mix_label(key: i64) -> i64 {
+    let spread = (key ^ ((key >> 32) & 4294967295)).wrapping_mul(-7046029254386353131)
+    spread ^ ((spread >> 32) & 4294967295)
+}
+
+// One descriptor per bucket: 32 occupancy bits, 6 shift bits and the
+// bucket's starting ID. The rank is a candidate only. Check the full key.
+@inline(always)
+priv fn rank_id(data: [i64], buckets: u64, key: i64) -> u64 {
+    let h = mix_label(key)
+    let desc = data[4 + (h & (buckets - 1).to_i64()).to_u64()]
+    let bit = 1i64 << ((h >> ((desc >> 32) & 63)) & 31)
+    (desc >> 38).to_u64() + (desc & (bit - 1)).to_u64().popcount()
+}
+
+// The first repeated key ends the candidate round. Bucket chains live
+// only during the build. Bounded retries decline to the ordinary pages.
+priv fn directory(g: [i64], cap: u64, mut data: [i64]) -> u64 {
+    let buckets = cap >> 1
+    let heads = Vec.filled<u64>(buckets, 0)
+    let links = Vec.filled<u64>(cap, 0)
+    let p: u64 = 0
+    while p < cap {
+        let key = g[p]
+        let slot = (mix_label(key) & (buckets - 1).to_i64()).to_u64()
+        let j = heads[slot]
+        let depth: u64 = 0
+        while j != 0 && g[j - 1] != key {
+            if depth >= 31 { return 0 }
+            j = links[j - 1]
+            depth += 1
+        }
+        if j != 0 { break }
+        links[p] = heads[slot]
+        heads[slot] = p + 1
+        p += 1
+    }
+    if p < MIN_ROUND { return 0 }
+    let start: i64 = 0
+    for b in 0..buckets {
+        let shift: i64 = 15
+        let bits: i64 = 0
+        loop {
+            bits = 0
+            let j = heads[b]
+            while j != 0 {
+                let bit = 1i64 << ((mix_label(g[j - 1]) >> shift) & 31)
+                if (bits & bit) != 0 { break }
+                bits = bits | bit
+                j = links[j - 1]
+            }
+            if j == 0 { break }
+            if shift == 59 { return 0 }
+            shift += 1
+        }
+        data[4 + b] = (start << 38) | (shift << 32) | bits
+        start += bits.to_u64().popcount().to_i64()
+    }
+    if start != p.to_i64() { return 0 }
+    for i in 0..p {
+        let id = rank_id(data, buckets, g[i])
+        data[4 + buckets + id] = g[i]
+    }
+    p
+}
+
+@inline(always)
+priv fn round_count(n: u64, p: u64) -> u64 {
+    (n + p - 1) / p
+}
+
+// The checked key comparison rejects unknown labels even if they hash to
+// an occupied bit. A zero cell has not been written in this round.
+@inline(always)
+priv fn insert_visit(mut data: [i64], labels: u64, p: u64, dest: u64, id: u64,
+                     key: i64, delta: i64, offset: u64) -> bool {
+    if id >= p || data[labels + id] != key || data[dest + id] != 0 { return false }
+    data[dest + id] = ((delta << 16) | offset.to_i64()) + 1
+    true
+}
+
+// Layout: [0, length, period, time origin], descriptors, signed labels,
+// first timestamps of the rounds, then a rectangular matrix. Each word
+// stores 1 + ((tick - origin) << 16 | local position). Zero denotes a
+// missing position in the last partial round.
+priv fn pack_rounds(g: [i64], t: [i64], mut data: [i64]) -> bool {
+    let n = t.len
+    let cap = round_limit(n)
+    if cap == 0 || g[0] == g[1] { return false }
+    let base = t[0]
+    let span = t[n - 1].wrapping_sub(base)
+    if span < 0 || span >= (std.i64.MAX >> 16) { return false }
+    let buckets = cap >> 1
+    let p = directory(g, cap, mut data)
+    if p == 0 { return false }
+    let blocks = round_count(n, p)
+    let labels = 4 + buckets
+    let starts = labels + p
+    let matrix = starts + blocks
+    if matrix + blocks * p > data.len { return false }
+    let last = base
+    for b in 0..blocks {
+        let first = b * p
+        let dest = matrix + first
+        data[starts + b] = t[first]
+        for k in 0..p { data[dest + k] = 0 }
+        let length = std.num.min(n - first, p)
+        // Resolve independent descriptor reads together. Insert in order so
+        // duplicate labels within a four-row block are still detected.
+        let k: u64 = 0
+        while k + 4 <= length {
+            let i = first + k
+            let a = rank_id(data, buckets, g[i])
+            let b1 = rank_id(data, buckets, g[i + 1])
+            let c = rank_id(data, buckets, g[i + 2])
+            let d = rank_id(data, buckets, g[i + 3])
+            if t[i] < last || t[i + 1] < t[i] || t[i + 2] < t[i + 1] ||
+               t[i + 3] < t[i + 2] || t[i + 3] > t[n - 1] { return false }
+            if !insert_visit(mut data, labels, p, dest, a, g[i], t[i] - base, k) ||
+               !insert_visit(mut data, labels, p, dest, b1, g[i + 1], t[i + 1] - base, k + 1) ||
+               !insert_visit(mut data, labels, p, dest, c, g[i + 2], t[i + 2] - base, k + 2) ||
+               !insert_visit(mut data, labels, p, dest, d, g[i + 3], t[i + 3] - base, k + 3) { return false }
+            last = t[i + 3]
+            k += 4
+        }
+        while k < length {
+            let i = first + k
+            if t[i] < last || t[i] > t[n - 1] { return false }
+            let id = rank_id(data, buckets, g[i])
+            if !insert_visit(mut data, labels, p, dest, id, g[i], t[i] - base, k) { return false }
+            last = t[i]
+            k += 1
+        }
+    }
+    data[0] = 0
+    data[1] = n.to_i64()
+    data[2] = p.to_i64()
+    data[3] = base
+    true
+}
+
+@inline(always)
+priv fn round_time(word: i64, origin: i64) -> i64 {
+    origin + ((word - 1) >> 16)
+}
+
+@inline(always)
+priv fn row_number(word: i64, block: u64, p: u64) -> i64 {
+    (block * p).to_i64() + ((word - 1) & OFFSET_MASK)
+}
+
+priv fn visit_bound(data: [i64], col: u64, p: u64, count: u64, time: i64, upper: bool) -> u64 {
+    let lo: u64 = 0
+    let hi = count
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2
+        let v = round_time(data[col + mid * p], data[3])
+        if v < time || (upper && v == time) { lo = mid + 1 }
+        else { hi = mid }
+    }
+    lo
+}
+
+priv fn visit_pick(data: [i64], col: u64, p: u64, count: u64, time: i64,
+                   direction: u32, exact: bool, duplicates: u32, tolerance: u64) -> i64 {
+    let upper = if direction == 1 { !exact } else { exact }
+    let pos = visit_bound(data, col, p, count, time, upper)
+    let next = pos
+    let base = data[3]
+    if direction == 2 && !exact && pos < count &&
+       round_time(data[col + pos * p], base) == time {
+        next = visit_bound(data, col, p, count, time, true)
+    }
+    let chosen = count
+    let limit = tolerance
+    if direction != 1 && pos > 0 {
+        let d = gap(time, round_time(data[col + (pos - 1) * p], base))
+        if d <= limit {
+            chosen = pos - 1
+            limit = d
+        }
+    }
+    if direction != 0 && next < count {
+        let d = gap(round_time(data[col + next * p], base), time)
+        if d < limit || (chosen == count && d == limit) { chosen = next }
+    }
+    if chosen == count { return -1 }
+    let hit = round_time(data[col + chosen * p], base)
+    if duplicates == 1 { chosen = visit_bound(data, col, p, count, hit, false) }
+    if duplicates == 2 { chosen = visit_bound(data, col, p, count, hit, true) - 1 }
+    row_number(data[col + chosen * p], chosen, p)
+}
+
+priv fn probe_rounds(data: [i64], g: [i64], t: [i64], valid: [u8], direction: u32,
+                     exact: u32, duplicates: u32, tolerance: u64, mut out: [i64]) -> i32 {
+    if data[1] < 65536 || data[2] < MIN_ROUND.to_i64() { return -1 }
+    let n = data[1].to_u64()
+    let p = data[2].to_u64()
+    let buckets = round_limit(n) >> 1
+    if data.len != packed_size(n) || p > 2 * buckets { return -1 }
+    let blocks = round_count(n, p)
+    let labels = 4 + buckets
+    let starts = labels + p
+    let matrix = starts + blocks
+    if matrix + blocks * p > data.len { return -1 }
+    let base = data[3]
+    let block: u64 = 0
+    let last = std.i64.MIN
+    let scan = g.len >= blocks && direction == 0 && exact == 1 &&
+               duplicates != 1 && tolerance == std.u64.MAX
+    for i in 0..g.len {
+        let id = rank_id(data, buckets, g[i])
+        if id >= p || data[labels + id] != g[i] || (valid.len != 0 && valid[i] == 0) {
+            out[i] = -1
+        } else {
+            let time = t[i]
+            let col = matrix + id
+            if time < last { scan = false }
+            last = time
+            if scan {
+                // For ordered backward probes, only the current round and its
+                // immediate predecessor can contain the winning visit.
+                while block + 1 < blocks && data[starts + block + 1] <= time { block += 1 }
+                let word = data[col + block * p]
+                if word != 0 && round_time(word, base) <= time {
+                    out[i] = row_number(word, block, p)
+                } else if block == 0 {
+                    out[i] = -1
+                } else {
+                    out[i] = row_number(data[col + (block - 1) * p], block - 1, p)
+                }
+            } else {
+                let count = if data[col + (blocks - 1) * p] == 0 { blocks - 1 } else { blocks }
+                out[i] = visit_pick(data, col, p, count, time, direction, exact == 1, duplicates, tolerance)
+            }
+        }
+    }
+    1
+}

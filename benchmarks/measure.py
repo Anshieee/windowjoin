@@ -16,12 +16,12 @@ N, B, K = int(SIZE), int(WIDTH), int(COUNT)
 SKEW = SHAPE == "skew"
 SEED = 31415
 KEYS = os.getenv("WJ_KEYS", "compact")
-CARDINALITY = 65536 if KEYS in ("many", "shuffled") else 1024
+CARDINALITY = 65536 if KEYS in ("many", "shuffled", "random") else 1024
 if CARDINALITY == 65536 and SKEW:
     raise ValueError("The high-cardinality workloads use uniform groups")
-if KEYS not in ("compact", "wide", "irregular", "many", "shuffled"):
+if KEYS not in ("compact", "wide", "irregular", "many", "shuffled", "random"):
     raise ValueError(KEYS)
-if KEYS in ("irregular", "shuffled"):
+if KEYS in ("irregular", "shuffled", "random"):
     labels = np.random.default_rng(61073).integers(-(2**63), 2**63, CARDINALITY, dtype=np.int64)
     labels[:3] = [-(2**63), 2**63 - 1, 0]
     assert len(np.unique(labels)) == len(labels)
@@ -33,6 +33,13 @@ if KEYS == "shuffled":
         np.broadcast_to(np.arange(CARDINALITY, dtype=np.int64), (rounds, CARDINALITY)), axis=1)
     offsets = np.empty_like(visits)
     offsets[np.arange(rounds)[:, None], visits] = np.arange(CARDINALITY)
+if KEYS == "random":
+    # Guarantee the same 65,536 groups, then draw visits with replacement.
+    rng = np.random.default_rng(4109)
+    visits = rng.integers(0, CARDINALITY, N, dtype=np.int64)
+    visits[:CARDINALITY] = rng.permutation(CARDINALITY)
+    # Reference only. Each group owns a non-overlapping range of N+1 integers.
+    ordered = np.sort(visits * (N + 1) + np.arange(N, dtype=np.int64))
 
 
 def relabel(codes):
@@ -40,7 +47,7 @@ def relabel(codes):
     # The oracle uses the original codes. Any internal mapping is timed.
     if KEYS in ("wide", "many"):
         return codes * 104729 - 1000001
-    if KEYS in ("irregular", "shuffled"):
+    if KEYS in ("irregular", "shuffled", "random"):
         return labels[codes]
     return codes
 
@@ -51,7 +58,7 @@ ORDER BY probes.qid"""
 
 
 def groups(i):
-    if KEYS == "shuffled":
+    if KEYS in ("shuffled", "random"):
         return visits.ravel()[i]
     if SKEW:
         return np.where(i % 10 == 9, (i // 10) % 1023 + 1, 0)
@@ -64,7 +71,11 @@ def batch(k):
     g = groups(rng.integers(0, N, B, dtype=np.int64))
     # Independent closed form. Each cold group recurs every 10,230 rows.
     i = np.minimum(t // 2, N - 1)
-    if KEYS == "shuffled":
+    if KEYS == "random":
+        pos = np.searchsorted(ordered, g * (N + 1) + i, side="right") - 1
+        value = ordered[np.maximum(pos, 0)]
+        hit = np.where((pos >= 0) & (value // (N + 1) == g), value % (N + 1), -1)
+    elif KEYS == "shuffled":
         block = np.maximum(i // CARDINALITY, 0)
         candidate = block * CARDINALITY + offsets[block, g]
         earlier = (block - 1) * CARDINALITY + offsets[np.maximum(block - 1, 0), g]

@@ -1,6 +1,6 @@
 import { readFile } from "node:fs/promises"
 import assert from "node:assert/strict"
-import { snapshot } from "../site/kernel.mjs"
+import { snapshot, shuffledSnapshot } from "../site/kernel.mjs"
 
 const { instance } = await WebAssembly.instantiate(await readFile(process.argv[2]))
 const query = snapshot(instance.exports, [0, 1, 1, 1, 1], [1, 6, 2, 6, 10])
@@ -53,4 +53,22 @@ assert.equal(e.wj_pack(groups,rows,times,rows,arena,expanded),2)
 assert.equal(e.wj_strategy(arena,expanded),2)
 assert.equal(e.wj_probe(arena,expanded,groups,rows,times,rows,0,0,0,1,0,0n,ids,rows),1)
 assert.ok(big(ids).every((v,i)=>v===BigInt(i)))
+// Change the permutation each round. Verify original row positions even
+// when the order differs from both the first round and the query order.
+const permuted=big(groups)
+for(let i=0;i<rows;i++) permuted[i]=BigInt(((i+Math.floor(i/4096))%4096)*104729-1000001)
+assert.equal(e.wj_pack(groups,rows,times,rows,arena,normal),2)
+assert.equal(e.wj_strategy(arena,normal),4)
+assert.equal(e.wj_probe(arena,normal,groups,rows,times,rows,0,0,0,1,0,(1n<<64n)-1n,ids,rows),1)
+assert.ok(big(ids).every((v,i)=>v===BigInt(i)))
+const demo=shuffledSnapshot(e)
+for (const [station,events] of demo.stations.entries()) {
+  assert.equal(events.length,8)
+  for (const {i,t} of events) assert.equal(demo.find(station,t,0,true,0),i)
+  for(let t=0;t<=100;t++) {
+    const hits=events.filter(x=>x.t<=t)
+    assert.equal(demo.find(station,t,0,true,100),hits.at(-1)?.i??-1)
+  }
+}
+assert.equal(query(1,6,0,true,0),3)
 console.log("Browser kernel passed", process.argv[2])

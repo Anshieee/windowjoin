@@ -15,7 +15,7 @@ symbol or the closest sensor reading for a station. Keep the payload separate
 and gather only what you need. For SQL joins, [Iceblood](https://github.com/nicosuave/iceblood)
 already supports ASOF. See [prior work](docs/PRIOR_ART.md).
 
-## Install 0.4.0
+## Install 0.5.0
 
 Use **64-bit Python 3.10+ and an x86-64-v3 CPU**. The release includes Windows
 x64 and Linux x64 wheels tested on Windows Server 2022 and Ubuntu 24.04.
@@ -24,10 +24,10 @@ Choose the matching command. Packages are distributed via GitHub Releases.
 
 ```sh
 # Windows
-python -m pip install https://github.com/Bloodstride-Labs/windowjoin/releases/download/v0.4.0/windowjoin-0.4.0-py3-none-win_amd64.whl
+python -m pip install https://github.com/Bloodstride-Labs/windowjoin/releases/download/v0.5.0/windowjoin-0.5.0-py3-none-win_amd64.whl
 
 # Linux
-python -m pip install https://github.com/Bloodstride-Labs/windowjoin/releases/download/v0.4.0/windowjoin-0.4.0-py3-none-linux_x86_64.whl
+python -m pip install https://github.com/Bloodstride-Labs/windowjoin/releases/download/v0.5.0/windowjoin-0.5.0-py3-none-linux_x86_64.whl
 ```
 
 NumPy is a dependency. For Arrow use `python -m pip install "pyarrow>=16"`.
@@ -59,61 +59,56 @@ for offset, rows in idx.chunks([7, 3, 7], [15, 9, 41], size=2):
 - An index retains at most 24 bytes per input row in column storage. Share it
   across readers. Size query chunks to bound conversion and output memory.
 
-## Irregular int64 IDs and 65,536 groups
+## Shuffled visits in 0.5.0
 
-Windowjoin 0.4.0 recognizes a schedule when the same unique groups arrive in
-the same order each round. It verifies every key and timestamp before using it.
-The index stores the actual times and each group's position within a round.
-Timestamp gaps can vary, ties are allowed and the final round can be partial.
-
-If the order changes, Blood can index up to 65,536 groups using eight-row
-pages. This limit requires at least 524,288 history rows. Smaller inputs have
-a lower limit. The general column layout handles other inputs. Inspect
-`idx.strategy` to see what ran and `idx.nbytes` to check retained storage.
+A network of stations can report once per sweep without arriving in a fixed
+order. Blood now verifies that every complete round contains exactly one
+visit per group. It stores a time and original position for each visit.
+The last round can be partial. A missing or repeated group in a complete
+round selects a fallback automatically.
 
 ```python
 import numpy as np
 from windowjoin import Index
 
-t = np.arange(1_000_000, dtype=np.int64)
-station = (t % 65_536) * 104729 - 1000001
-idx = Index(station, t)
-assert idx.strategy == "schedule"
-assert idx.query([-1000001, -895272, 17], [65536, 65536, 65536]).tolist() == [65536, 1, -1]
+rng = np.random.default_rng(61073)
+labels = rng.integers(-(2**63), 2**63, size=65_536, dtype=np.int64)
+labels[:3] = [-(2**63), 2**63 - 1, 0]
+visits = np.random.default_rng(4109).permuted(np.broadcast_to(labels, (8, 65536)), axis=1)
+station = visits.ravel()
+idx = Index(station, np.arange(station.size))
+assert idx.strategy == "rounds"
+assert idx.query([station[123456]], [123456]).tolist() == [123456]
 ```
 
-Use the default constructor for interleaved groups. When upgrading native
-callers, rebuild packed buffers using the new size functions.
-See [strategies and eligibility](docs/API.md#packed-chronological-snapshots).
+For 65,536 groups this strategy needs at least 524,288 chronological
+rows. The shuffled path supports a timestamp span up to 2⁴⁷−2 ticks.
+All existing query options remain available. Rebuild packed buffers when
+upgrading native callers. Inspect `idx.strategy` and `idx.nbytes` to check
+your snapshot. See [storage limits](docs/API.md#shuffled-rounds) or
+[try 524,288 events locally in the browser](https://windowjoin.vercel.app/#lookup).
 
 ## First call, including setup
 
-Median total milliseconds over five fresh builds, including conversion and
-the first backward lookup. Each row compares all engines on one runner.
-Irregular refers to the **key values**. Uniform histories repeat a fixed
-order except for the separately labeled shuffled cases. Shuffled visits
-also use irregular signed keys. The previous release was rerun on each host.
+Median milliseconds over five fresh snapshots per cell. Each comparison ran
+on a single host, including input conversion, construction and the first
+backward query. Both cases use 65,536 irregular signed int64 labels.
+Shuffled rounds visit each station once. The control samples stations
+with replacement after the first round, so visit counts can vary.
 
-| Group IDs | History / probes | Distribution | 0.4.0 | 0.3.0 | pandas | Polars |
-|---|---|---|---:|---:|---:|---:|
-| Irregular | 1M / 1,024 | Uniform | **1.35** | 4.96 | 8.33 | 9.55 |
-| Irregular | 1M / 1,024 | Skew | 3.70 | **3.39** | 9.70 | 12.95 |
-| Irregular | 1M / 1M | Uniform | **13.20** | 22.24 | 29.15 | 27.59 |
-| Irregular | 1M / 1M | Skew | 19.79 | **18.39** | 30.64 | 22.77 |
-| Irregular | 10M / 1,024 | Uniform | **12.08** | 38.85 | 46.42 | 68.05 |
-| Irregular | 10M / 1,024 | Skew | **36.53** | 37.89 | 45.27 | 150.05 |
-| 65,536 fixed | 1M / 1,024 | Uniform | **1.84** | 54.15 | 22.05 | 15.42 |
-| 65,536 fixed | 1M / 1M | Uniform | **12.05** | 265.36 | 57.68 | 50.81 |
-| 65,536 fixed | 10M / 1,024 | Uniform | **12.66** | 558.85 | 78.87 | 66.86 |
-| 65,536 shuffled | 1M / 1,024 | Uniform | 17.65 | 101.99 | 22.84 | **14.73** |
-| 65,536 shuffled | 1M / 1M | Uniform | 56.45 | 310.72 | 57.33 | **53.43** |
-| 65,536 shuffled | 10M / 1,024 | Uniform | 136.12 | 1,308.84 | 85.90 | **81.89** |
+| History / probes | Visit pattern | 0.5.0 | 0.4.0 | pandas | Polars |
+|---|---|---:|---:|---:|---:|
+| 1M / 1,024 | Shuffled | **8.35** | 18.36 | 27.48 | 14.92 |
+| 1M / 1M | Shuffled | **27.66** | 65.45 | 78.58 | 69.66 |
+| 10M / 1,024 | Shuffled | **44.28** | 124.63 | 80.46 | 88.52 |
+| 1M / 1,024 | With replacement | 20.73 | 19.19 | 29.36 | **16.04** |
+| 1M / 1M | With replacement | 67.74 | 68.69 | **58.22** | 73.05 |
+| 10M / 1,024 | With replacement | 133.32 | 139.35 | 100.34 | **94.96** |
 
-**Order matters.** With 1M rows and 1M probes, the 65,536-group case took
-12.05 ms with a fixed order and 56.45 ms with shuffled visits and irregular
-labels. Polars won the latter in 53.43 ms. For 1,024 irregular groups with
-90% skew, the first dense query including setup took 19.79 ms versus 18.39 ms
-in 0.3.0. Benchmark your own group frequencies and order before choosing a path.
+The 10M shuffled case was 2.81× faster than 0.4.0 on this runner.
+With unequal counts the extended page layout took over. Polars won
+both sparse controls and pandas won the dense one. Measure your own visit
+pattern before choosing an implementation.
 
 [First-call ranges](benchmarks/FIRST.md) · [Release comparison](benchmarks/CHANGES.md) ·
 [1, 10 and 100 batches](benchmarks/RESULTS.md) · [Other match rules](benchmarks/MODES.md) ·
