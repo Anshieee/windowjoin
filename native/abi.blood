@@ -19,6 +19,11 @@ pub fn export_strategy(data: [i64]) -> i32 {
 
 @export("wj_pack")
 pub fn export_pack(g: [i64], t: [i64], mut data: [i64]) -> i32 {
+    if g.len >= 524288 && g.len == t.len && data.len > 0 && data.len == extended_size(g.len) {
+        let done = provide { std.tasks.PoolTasks } { parallel_stream(g, t, mut data) }
+        if done { return 2 }
+        return pack_pages(g, t, true, mut data)
+    }
     pack(g, t, mut data)
 }
 

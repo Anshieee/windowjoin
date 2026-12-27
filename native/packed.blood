@@ -119,6 +119,11 @@ pub fn pack(g: [i64], t: [i64], mut data: [i64]) -> i32 {
     if !extended && schedule(g, t, mut data) { return 2 }
     if !extended && pack_rounds(g, t, mut data) { return 2 }
     if extended && pack_stream(g, t, mut data) { return 2 }
+    pack_pages(g, t, extended, mut data)
+}
+
+priv fn pack_pages(g: [i64], t: [i64], extended: bool, mut data: [i64]) -> i32 {
+    let n = g.len
     let bits = row_bits(n)
     let base = t[0]
     let span = t[n - 1].wrapping_sub(base)
