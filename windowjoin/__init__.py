@@ -1,0 +1,163 @@
+"""Immutable grouped as-of lookups. All indexing and matching run in Blood."""
+import ctypes as C
+import operator
+from pathlib import Path
+import sys
+from time import perf_counter_ns
+
+import numpy as np
+
+__all__ = ["Index"]
+__version__ = "0.1.0"
+_EXT = {"win32": ".dll", "darwin": ".dylib"}.get(sys.platform, ".so")
+_lib = C.CDLL(str(Path(__file__).with_name("_windowjoin" + _EXT)))
+_slice = [C.c_void_p, C.c_size_t]
+_lib.wj_order.argtypes = _slice * 3 + [C.c_uint32] + _slice * 2
+_lib.wj_order.restype = C.c_int64
+_lib.wj_gather.argtypes = _slice * 5
+_lib.wj_gather.restype = C.c_int32
+_lib.wj_query.argtypes = _slice * 6 + [C.c_uint32] * 3 + [C.c_uint64] + _slice
+_lib.wj_query.restype = C.c_int32
+_ALL = np.empty(0, dtype=np.uint8)
+_MAX = (1 << 64) - 1
+
+
+def _buffers(*arrays):
+    return tuple(v for a in arrays for v in (a.ctypes.data, a.size))
+
+
+def _check(result):
+    if result == -2:
+        raise ValueError("expected ascending (group, timestamp) order")
+    if result <= 0:
+        raise RuntimeError(f"Blood call failed (status {result}, trap {_lib.blood_last_trap_code()})")
+    return result
+
+
+def _column(x, timestamp):
+    valid = None
+    unit = None
+    if type(x).__module__.startswith("pyarrow."):
+        import pyarrow as pa
+        if isinstance(x, pa.ChunkedArray):
+            x = x.chunk(0) if x.num_chunks == 1 else x.combine_chunks()
+        if timestamp and pa.types.is_timestamp(x.type):
+            unit = x.type.unit
+            x = x.cast(pa.int64())
+        if not pa.types.is_integer(x.type):
+            raise TypeError("expected an Arrow integer or timestamp column")
+        if x.null_count:
+            valid = x.is_valid().to_numpy(zero_copy_only=False)
+            x = x.fill_null(0)
+        x = x.to_numpy(zero_copy_only=False)
+    if np.ma.isMaskedArray(x):
+        valid = ~np.ma.getmaskarray(x)
+        x = x.data
+    a = np.asarray(x)
+    if a.ndim != 1:
+        raise ValueError("each column must be one-dimensional")
+    if timestamp and a.dtype.kind == "M":
+        unit, step = np.datetime_data(a.dtype)
+        if step != 1 or unit not in ("s", "ms", "us", "ns"):
+            raise TypeError("use datetime64[s], [ms], [us] or [ns]")
+        present = ~np.isnat(a)
+        valid = present if valid is None else valid & present
+        a = a.astype("=M8[" + unit + "]", copy=False).view(np.int64)
+    if a.size and a.dtype.kind not in "iu":
+        raise TypeError("expected integer codes or ticks, use a masked array for nulls")
+    if a.dtype.kind == "u" and a.size and a.max() > np.uint64(2**63 - 1):
+        raise OverflowError("value exceeds signed int64")
+    return np.require(a, dtype=np.int64, requirements=["C", "A"]), valid, unit
+
+
+def _columns(groups, times):
+    g, gv, _ = _column(groups, False)
+    t, tv, unit = _column(times, True)
+    if len(g) != len(t):
+        raise ValueError("groups and times must have equal lengths")
+    valid = gv if tv is None else tv if gv is None else gv & tv
+    return g, t, _ALL if valid is None else np.ascontiguousarray(valid, dtype=np.uint8), unit
+
+
+def _boolean(value):
+    if not isinstance(value, (bool, np.bool_)):
+        raise TypeError("expected a boolean flag")
+    return int(value)
+
+
+class Index:
+    """Own a snapshot of integer groups and timestamps. Null rows are skipped.
+
+    Set sorted=True to require ascending (group, time) input. By default the
+    native builder detects ordering and sorts only the necessary columns.
+    """
+    __slots__ = ("_data", "_unit", "_order_ns", "_size")
+
+    def __init__(self, groups, times, *, sorted=False):
+        g, t, mask, self._unit = _columns(groups, times)
+        self._size = g.size
+        keys = np.empty_like(g)
+        ids = np.empty_like(g)
+        start = perf_counter_ns()
+        n = _check(_lib.wj_order(*_buffers(g, t, mask), _boolean(sorted), *_buffers(keys, ids))) - 1
+        self._order_ns = perf_counter_ns() - start
+        ticks = np.empty(n, dtype=np.int64)
+        keys, ids = keys[:n], ids[:n]
+        _check(_lib.wj_gather(*_buffers(g, t, ids, keys, ticks)))
+        self._data = keys, ticks, ids
+        for a in self._data:
+            a.flags.writeable = False
+
+    def __len__(self):
+        return self._data[0].size
+
+    @property
+    def unit(self):
+        """Timestamp unit, or None for integer ticks."""
+        return self._unit
+
+    @property
+    def nbytes(self):
+        """Bytes retained by native columns, excluding array headers."""
+        return 16 * self._size + 8 * len(self)
+
+    @property
+    def order_ns(self):
+        """Validation and stable ordering time within the constructor."""
+        return self._order_ns
+
+    def query(self, groups, times, *, direction="backward", allow_exact_matches=True,
+              duplicates="directional", tolerance=None):
+        """Return int64 original row positions, with -1 for every miss.
+
+        Directions are backward, forward and nearest. Tolerance is inclusive
+        in the original tick unit. Duplicates can be directional, first or last.
+        """
+        d = ("backward", "forward", "nearest").index(direction)
+        dup = ("directional", "first", "last").index(duplicates)
+        exact = _boolean(allow_exact_matches)
+        limit = _MAX if tolerance is None else operator.index(tolerance)
+        if isinstance(tolerance, (bool, np.bool_)) or not 0 <= limit <= _MAX:
+            raise ValueError("tolerance must be an unsigned 64-bit tick count")
+        g, t, valid, unit = _columns(groups, times)
+        if unit != self._unit:
+            raise TypeError(f"expected timestamp unit {self._unit!r}, got {unit!r}")
+        out = np.empty_like(g)
+        _check(_lib.wj_query(*_buffers(*self._data, g, t, valid), d, exact, dup, limit,
+                             *_buffers(out)))
+        return out
+
+    def query_arrow(self, groups, times, **options):
+        """Return nullable Arrow int64 positions suitable for Arrow take."""
+        import pyarrow as pa
+        rows = self.query(groups, times, **options)
+        return pa.array(rows, mask=rows < 0)
+
+    def chunks(self, groups, times, *, size=65536, **options):
+        """Yield (start, positions) blocks. Only the current slices are converted."""
+        size = operator.index(size)
+        if size < 1 or len(groups) != len(times):
+            raise ValueError("positive size and equally long columns required")
+        for start in range(0, len(groups), size):
+            end = start + size
+            yield start, self.query(groups[start:end], times[start:end], **options)

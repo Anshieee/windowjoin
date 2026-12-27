@@ -137,7 +137,8 @@ def main():
                    if x.startswith("model name"))
     meta = dict(engine=ENGINE, version="0.1.0" if build else version(ENGINE), rows=N,
                 shape=SHAPE, batch=B, seed=SEED, right_conversion_ns=conversion,
-                index_ns=creation, right_sort_ns=0, peak_tree_rss_bytes=peak,
+                index_ns=creation - (h.order_ns if build else 0),
+                right_sort_ns=h.order_ns if build else 0, peak_tree_rss_bytes=peak,
                 sample_columns=["left_conversion_ns", "query_ns"], samples=samples,
                 validated_rows=K * B, python=platform.python_version(), cpu=cpu,
                 platform=platform.platform(), numpy=np.__version__, logical_cpus=os.cpu_count(),

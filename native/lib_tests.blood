@@ -1,0 +1,26 @@
+namespace windowjoin
+
+test "stable signed keys and original positions" {
+    let g: Vec<i64> = [0, -1, 0, 0, 0]
+    let t: Vec<i64> = [8, 5, -2, 8, 3]
+    let valid: Vec<u8> = [1, 1, 1, 1, 0]
+    let keys = Vec.filled<i64>(5, 0)
+    let ticks = Vec.filled<i64>(5, 0)
+    let ids = Vec.filled<i64>(5, 0)
+    assert order(g, t, valid, 1, mut keys, mut ids) == -2
+    assert order(g, t, valid, 0, mut keys, mut ids) == 5
+    assert gather(g, t, ids[0..4], mut keys[0..4], mut ticks[0..4]) == 1
+    assert ids[0] == 1 && ids[1] == 2 && ids[2] == 0 && ids[3] == 3
+}
+
+test "nearest ties, strict runs and full unsigned distance" {
+    let g: Vec<i64> = [0, 0, 0, 0]
+    let t: Vec<i64> = [-4, 0, 0, 4]
+    let ids: Vec<i64> = [0, 1, 2, 3]
+    let q: Vec<i64> = [0, 2, 5, -6]
+    let valid: Vec<u8> = [1, 1, 1, 0]
+    let out = Vec.filled<i64>(4, -1)
+    assert query(g, t, ids, g, q, valid, 2, 0, 0, 4, mut out) == 1
+    assert out[0] == 0 && out[1] == 2 && out[2] == 3 && out[3] == -1
+    assert gap(std.i64.MAX, std.i64.MIN) == std.u64.MAX
+}

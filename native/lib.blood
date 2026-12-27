@@ -1,0 +1,170 @@
+namespace windowjoin
+
+// LSD radix passes operate on original row numbers. The two output buffers
+// double as permutation scratch until the final gather.
+@inline(always)
+priv fn digit(x: i64, shift: u64) -> u64 {
+    let b = ((x >> shift.to_i64()) & 255).to_u64()
+    if shift == 56 { b ^ 128 } else { b }
+}
+
+priv fn distribute(key: [i64], src: [i64], mut dst: [i64], n: u64, shift: u64) {
+    let offsets = Vec.filled<u64>(256, 0)
+    for j in 0..n {
+        let bucket = digit(key[src[j].to_u64()], shift)
+        offsets[bucket] += 1
+    }
+    let pos: u64 = 0
+    for b in 0..256 {
+        let count = offsets[b]
+        offsets[b] = pos
+        pos += count
+    }
+    for j in 0..n {
+        let row = src[j]
+        let bucket = digit(key[row.to_u64()], shift)
+        dst[offsets[bucket]] = row
+        offsets[bucket] += 1
+    }
+}
+
+// Skip constant digits, including sign extension for small positive group IDs.
+priv fn radix(key: [i64], varying: i64, mut ids: [i64], mut tmp: [i64], n: u64) {
+    let swapped = false
+    for p in 0..8u64 {
+        let shift = 8 * p
+        if ((varying >> shift.to_i64()) & 255) != 0 {
+            if swapped { distribute(key, tmp, mut ids, n, shift) }
+            else { distribute(key, ids, mut tmp, n, shift) }
+            swapped = !swapped
+        }
+    }
+    if swapped {
+        for j in 0..n { ids[j] = tmp[j] }
+    }
+}
+
+/// Compute stable positions. Returns one plus the valid count, -1 on bad
+/// dimensions or -2 on a false sorted assertion. Zero denotes an ABI trap.
+
+pub fn order(g: [i64], t: [i64], valid: [u8], sorted: u32,
+             mut keys: [i64], mut ids: [i64]) -> i64 {
+    if g.len != t.len || keys.len != g.len ||
+       ids.len != g.len || (valid.len != 0 && valid.len != g.len) ||
+       sorted > 1 { return -1 }
+    let n: u64 = 0
+    let grouped = true
+    let chronological = true
+    let gv: i64 = 0
+    let tv: i64 = 0
+    let last_g: i64 = 0
+    let last_t: i64 = 0
+    for i in 0..g.len {
+        if valid.len == 0 || valid[i] != 0 {
+            if n > 0 {
+                if t[i] < last_t { chronological = false }
+                if g[i] < last_g || (g[i] == last_g && t[i] < last_t) { grouped = false }
+                gv = gv | (g[i] ^ last_g)
+                tv = tv | (t[i] ^ last_t)
+            }
+            last_g = g[i]
+            last_t = t[i]
+            ids[n] = i.to_i64()
+            n += 1
+        }
+    }
+    if !grouped {
+        if sorted != 0 { return -2 }
+        if !chronological { radix(t, tv, mut ids, mut keys, n) }
+        radix(g, gv, mut ids, mut keys, n)
+    }
+    n.to_i64() + 1
+}
+
+/// Materialize contiguous columns for the prefix returned by wj_order.
+
+pub fn gather(g: [i64], t: [i64], ids: [i64], mut keys: [i64], mut ticks: [i64]) -> i32 {
+    if g.len != t.len || keys.len != ids.len || ticks.len != ids.len { return -1 }
+    for j in 0..ids.len {
+        if ids[j] < 0 || ids[j].to_u64() >= g.len { return -1 }
+        let i = ids[j].to_u64()
+        keys[j] = g[i]
+        ticks[j] = t[i]
+    }
+    1
+}
+
+// The first pair >= (group, time), or > when upper is set.
+priv fn bound(keys: [i64], ticks: [i64], group: i64, time: i64, upper: bool) -> u64 {
+    let lo: u64 = 0
+    let hi = keys.len
+    while lo < hi {
+        let mid = lo + (hi - lo) / 2
+        if keys[mid] < group || (keys[mid] == group &&
+           (ticks[mid] < time || (upper && ticks[mid] == time))) {
+            lo = mid + 1
+        } else {
+            hi = mid
+        }
+    }
+    lo
+}
+
+// For hi >= lo, the two's-complement bits of the wrapping subtraction
+// give the exact mathematical distance, including across the sign bit.
+priv fn gap(hi: i64, lo: i64) -> u64 {
+    let d = hi.wrapping_sub(lo)
+    if d < 0 { (d & std.i64.MAX).to_u64() | (1u64 << 63) } else { d.to_u64() }
+}
+
+priv fn lookup(keys: [i64], ticks: [i64], ids: [i64], group: i64, time: i64,
+               direction: u32, exact: bool, duplicates: u32, tolerance: u64) -> i64 {
+    let n = keys.len
+    let upper = if direction == 1 { !exact } else { exact }
+    let pos = bound(keys, ticks, group, time, upper)
+    let next = pos
+    // A strict nearest lookup has to jump over the whole exact run.
+    if direction == 2 && !exact && pos < n && keys[pos] == group && ticks[pos] == time {
+        next = bound(keys, ticks, group, time, true)
+    }
+    let chosen = n
+    let limit = tolerance
+    if direction != 1 && pos > 0 && keys[pos - 1] == group {
+        let d = gap(time, ticks[pos - 1])
+        if d <= limit {
+            limit = d
+            chosen = pos - 1
+        }
+    }
+    if direction != 0 && next < n && keys[next] == group {
+        let d = gap(ticks[next], time)
+        if d < limit || (chosen == n && d == limit) { chosen = next }
+    }
+    if chosen == n { return -1 }
+    let hit = ticks[chosen]
+    if duplicates == 1 && chosen > 0 && keys[chosen - 1] == group && ticks[chosen - 1] == hit {
+        chosen = bound(keys, ticks, group, hit, false)
+    }
+    if duplicates == 2 && chosen + 1 < n && keys[chosen + 1] == group && ticks[chosen + 1] == hit {
+        chosen = bound(keys, ticks, group, hit, true) - 1
+    }
+    ids[chosen]
+}
+
+/// Query an immutable valid prefix. Directions are backward, forward and
+/// nearest (0..2). Duplicate policies are directional, first and last (0..2).
+
+pub fn query(keys: [i64], ticks: [i64], ids: [i64], g: [i64], t: [i64],
+             valid: [u8], direction: u32, exact: u32, duplicates: u32,
+             tolerance: u64, mut out: [i64]) -> i32 {
+    if keys.len != ticks.len || keys.len != ids.len || g.len != t.len ||
+       g.len != out.len || (valid.len != 0 && valid.len != g.len) ||
+       direction > 2 || exact > 1 || duplicates > 2 { return -1 }
+    for i in 0..g.len {
+        if valid.len != 0 && valid[i] == 0 { out[i] = -1 }
+        else {
+            out[i] = lookup(keys, ticks, ids, g[i], t[i], direction, exact == 1, duplicates, tolerance)
+        }
+    }
+    1
+}

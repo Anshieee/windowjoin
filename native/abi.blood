@@ -1,0 +1,19 @@
+namespace windowjoin
+
+@export("wj_order")
+pub fn export_order(g: [i64], t: [i64], valid: [u8], sorted: u32,
+                    mut keys: [i64], mut ids: [i64]) -> i64 {
+    order(g, t, valid, sorted, mut keys, mut ids)
+}
+
+@export("wj_gather")
+pub fn export_gather(g: [i64], t: [i64], ids: [i64], mut keys: [i64], mut ticks: [i64]) -> i32 {
+    gather(g, t, ids, mut keys, mut ticks)
+}
+
+@export("wj_query")
+pub fn export_query(keys: [i64], ticks: [i64], ids: [i64], g: [i64], t: [i64],
+                    valid: [u8], direction: u32, exact: u32, duplicates: u32,
+                    tolerance: u64, mut out: [i64]) -> i32 {
+    query(keys, ticks, ids, g, t, valid, direction, exact, duplicates, tolerance, mut out)
+}

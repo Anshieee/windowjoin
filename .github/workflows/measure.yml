@@ -52,4 +52,4 @@ jobs:
         if: always()
         with:
           name: result-${{ matrix.engine }}-${{ matrix.rows }}-${{ matrix.shape }}
-          path: benchmarks/raw/*.json
+          path: benchmarks/raw/${{ matrix.engine }}-${{ matrix.rows }}-${{ matrix.shape }}-*.json
